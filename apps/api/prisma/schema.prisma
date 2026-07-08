@@ -12,5 +12,20 @@ model User {
   passwordHash String
   createdAt    DateTime @default(now())
 
+  organizedMeetings     Meeting[] @relation("OrganizedMeetings")
+  participatingMeetings Meeting[] @relation("MeetingParticipants")
+
   @@map("user")
+}
+
+model Meeting {
+  id          String   @id @default(uuid())
+  title       String
+  date        DateTime
+  organizerId String
+  organizer   User     @relation("OrganizedMeetings", fields: [organizerId], references: [id])
+  participants User[]  @relation("MeetingParticipants")
+  createdAt   DateTime @default(now())
+
+  @@map("meeting")
 }

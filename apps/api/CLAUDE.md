@@ -18,10 +18,12 @@ npm run test               # jest — all unit tests
 npm run test:watch          # jest --watch
 npm run test:cov             # jest --coverage
 npm run test:debug            # jest with --inspect-brk, for attaching a debugger
-npm run test:e2e             # jest --config ./test/jest-e2e.json — e2e tests
+npm run test:e2e             # jest --config ./test/jest-e2e.json --runInBand — e2e tests
 ```
 
 To run a single unit test file: `npx jest src/app.controller.spec.ts`. To run a single e2e test file: `npx jest --config ./test/jest-e2e.json test/app.e2e-spec.ts`.
+
+`test:e2e` runs Jest with `--runInBand`: every `*.e2e-spec.ts` file boots its own `AppModule` against the same real dev Postgres and truncates shared tables in `beforeEach`. Running spec files in parallel workers (Jest's default) races those truncations across files and produces spurious failures; `--runInBand` forces suites to run one at a time so each file's setup/teardown against the shared database stays isolated.
 
 ## Architecture
 
@@ -41,7 +43,17 @@ To run a single unit test file: `npx jest src/app.controller.spec.ts`. To run a 
 
 - `AuthModule` (`src/auth/`) exposes `POST /auth/register` and `POST /auth/login`, both accepting `{ email, password }` and returning `{ accessToken }` (JWT via `@nestjs/jwt`).
 - `register` creates a new `User` (bcrypt-hashed password), rejecting an already-registered email with `409`. `login` only looks up an existing user and never creates one, rejecting with `401` on a missing user or wrong password. Request bodies are validated with `class-validator` DTOs (`src/auth/dto/`).
+- `AuthModule` also provides route protection for other modules: `JwtAuthGuard` (`src/auth/guards/jwt-auth.guard.ts`) is a hand-written `CanActivate` (no Passport dependency) that reads the `Authorization: Bearer <token>` header, verifies it via the shared `JwtService`, and attaches `{ userId, email }` to `request.user`. The `@CurrentUser()` param decorator (`src/auth/decorators/current-user.decorator.ts`) reads it back out. `AuthModule` exports both `JwtModule` and `JwtAuthGuard` so other modules can `imports: [AuthModule]` and use `@UseGuards(JwtAuthGuard)` + `@CurrentUser()` without redeclaring JWT config.
 - e2e coverage: `test/auth.e2e-spec.ts`, truncating the `user` table (via `PrismaService`) between tests against the real dev Postgres.
+
+### Meetings module
+
+- `MeetingsModule` (`src/meetings/`) exposes `POST /meetings`, `GET /meetings`, and `GET /meetings/:id`, all protected by `JwtAuthGuard` — every route requires a valid `Authorization: Bearer <token>` header (`401` otherwise) and acts on the current user via `@CurrentUser()`.
+- `POST /meetings` accepts `{ title, date, participants }` (`CreateMeetingDto`; `date` is an ISO date string, `participants` is a list of participant emails). The caller becomes the `Meeting`'s organizer. Every participant email must belong to an existing `User`, or the request is rejected with `400`.
+- `GET /meetings` returns meetings where the current user is either the organizer or a participant.
+- `GET /meetings/:id` returns `404` if the meeting doesn't exist, `403` if it exists but the current user is neither its organizer nor a participant, otherwise the meeting.
+- Data model: `Meeting` (`prisma/schema.prisma`) has an `organizer` (`User`, required) and a `participants` many-to-many relation to `User`; both relations are Prisma-named (`OrganizedMeetings` / `MeetingParticipants`) since they both point at `User`.
+- e2e coverage: `test/meetings.e2e-spec.ts`, truncating `meeting` then `user` between tests against the real dev Postgres — see the note below on running e2e tests serially.
 
 ## Keeping documentation current
 

@@ -1,0 +1,78 @@
+import {
+  BadRequestException,
+  ForbiddenException,
+  Injectable,
+  NotFoundException,
+} from '@nestjs/common';
+import { PrismaService } from '../prisma/prisma.service';
+import { CreateMeetingDto } from './dto/create-meeting.dto';
+
+const meetingInclude = {
+  participants: { select: { id: true, email: true } },
+} as const;
+
+@Injectable()
+export class MeetingsService {
+  constructor(private readonly prisma: PrismaService) {}
+
+  async create(organizerId: string, dto: CreateMeetingDto) {
+    const participants = await this.prisma.user.findMany({
+      where: { email: { in: dto.participants } },
+    });
+
+    if (participants.length !== dto.participants.length) {
+      const foundEmails = new Set(participants.map((user) => user.email));
+      const missingEmails = dto.participants.filter(
+        (email) => !foundEmails.has(email),
+      );
+      throw new BadRequestException(
+        `Unknown participant email(s): ${missingEmails.join(', ')}`,
+      );
+    }
+
+    return this.prisma.meeting.create({
+      data: {
+        title: dto.title,
+        date: new Date(dto.date),
+        organizer: { connect: { id: organizerId } },
+        participants: {
+          connect: participants.map((user) => ({ id: user.id })),
+        },
+      },
+      include: meetingInclude,
+    });
+  }
+
+  findAllForUser(userId: string) {
+    return this.prisma.meeting.findMany({
+      where: {
+        OR: [
+          { organizerId: userId },
+          { participants: { some: { id: userId } } },
+        ],
+      },
+      include: meetingInclude,
+    });
+  }
+
+  async findOne(id: string, userId: string) {
+    const meeting = await this.prisma.meeting.findUnique({
+      where: { id },
+      include: meetingInclude,
+    });
+
+    if (!meeting) {
+      throw new NotFoundException('Meeting not found');
+    }
+
+    const isOrganizer = meeting.organizerId === userId;
+    const isParticipant = meeting.participants.some(
+      (participant) => participant.id === userId,
+    );
+    if (!isOrganizer && !isParticipant) {
+      throw new ForbiddenException('You do not have access to this meeting');
+    }
+
+    return meeting;
+  }
+}
