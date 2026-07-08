@@ -28,7 +28,20 @@ To run a single unit test file: `npx jest src/app.controller.spec.ts`. To run a 
 - Standard Nest.js module structure: `AppModule` (`src/app.module.ts`) wires together controllers and providers; `main.ts` bootstraps the app via `NestFactory`.
 - Unit tests (`*.spec.ts`) live next to the source file they test; the Jest `rootDir` is `src`. E2e tests live in `test/` with their own Jest config (`test/jest-e2e.json`).
 - ESLint (flat config, `eslint.config.mjs`) uses `typescript-eslint` plus `eslint-plugin-prettier`/`eslint-config-prettier`, so `npm run lint` also enforces Prettier formatting (via `--fix`).
-- This is currently the unmodified output of `nest new` — no custom modules, providers, or cross-cutting conventions (guards, interceptors, DTOs/validation) have been introduced yet.
+- Validation is enforced globally via a `ValidationPipe` (`whitelist`, `forbidNonWhitelisted`, `transform`) registered as an `APP_PIPE` provider in `AppModule` — applies to both the real bootstrap (`main.ts`) and Nest testing modules (e2e tests), so no per-test setup is needed.
+- `.env` (gitignored, not committed) holds `DATABASE_URL` and `JWT_SECRET`; it's loaded via `import 'dotenv/config'` at the top of `app.module.ts`, which must stay the first import in that file so env vars are populated before other modules (e.g. `AuthModule`'s `JwtModule.register(...)`) read `process.env` during module evaluation.
+
+### Database — Prisma
+
+- ORM is Prisma (`prisma/schema.prisma`), targeting the Postgres instance defined in the repo-root `docker-compose.yml`. Prisma 7 requires `prisma.config.ts` (not the schema file) for CLI datasource config, and a driver adapter (`@prisma/adapter-pg`) for the runtime `PrismaClient` — see `src/prisma/prisma.service.ts`.
+- `PrismaModule` (`src/prisma/`) is `@Global()` and exports `PrismaService` (a `PrismaClient` subclass that connects/disconnects with the Nest module lifecycle).
+- Migrations: `npx prisma migrate dev --name <name>` (requires the `postgres` container from the root `docker-compose.yml` running). Regenerate the client with `npx prisma generate` after schema changes.
+
+### Auth module
+
+- `AuthModule` (`src/auth/`) exposes `POST /auth/register` and `POST /auth/login`, both accepting `{ email, password }` and returning `{ accessToken }` (JWT via `@nestjs/jwt`).
+- `register` creates a new `User` (bcrypt-hashed password), rejecting an already-registered email with `409`. `login` only looks up an existing user and never creates one, rejecting with `401` on a missing user or wrong password. Request bodies are validated with `class-validator` DTOs (`src/auth/dto/`).
+- e2e coverage: `test/auth.e2e-spec.ts`, truncating the `user` table (via `PrismaService`) between tests against the real dev Postgres.
 
 ## Keeping documentation current
 

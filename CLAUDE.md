@@ -35,7 +35,8 @@ Any per-app script can also be run via `npm run <script> --workspace=apps/web` (
 ## Architecture notes
 
 - The two apps are fully independent — no shared package/lib between them yet. There is no cross-app import boundary to maintain.
-- Both apps currently reflect the unmodified output of their scaffolding tool (`create-next-app` for `apps/web`, `nest new` for `apps/api`). Consult each app's own CLAUDE.md for framework-specific conventions before adding code.
+- `apps/web` still reflects the unmodified output of `create-next-app`. `apps/api` has a custom `AuthModule` (login/registration, JWT) backed by Prisma/Postgres — see `apps/api/CLAUDE.md` for details. Consult each app's own CLAUDE.md for framework-specific conventions before adding code.
+- The root `docker-compose.yml` runs a Postgres instance (`purple-claude-expert-postgres`) used by `apps/api` in development and for its e2e tests. Start it with `docker compose up -d` before running `apps/api` or its e2e suite.
 
 ## Keeping documentation current
 
