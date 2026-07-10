@@ -31,7 +31,7 @@ To run a single unit test file: `npx jest src/app.controller.spec.ts`. To run a 
 - Unit tests (`*.spec.ts`) live next to the source file they test; the Jest `rootDir` is `src`. E2e tests live in `test/` with their own Jest config (`test/jest-e2e.json`).
 - ESLint (flat config, `eslint.config.mjs`) uses `typescript-eslint` plus `eslint-plugin-prettier`/`eslint-config-prettier`, so `npm run lint` also enforces Prettier formatting (via `--fix`).
 - Validation is enforced globally via a `ValidationPipe` (`whitelist`, `forbidNonWhitelisted`, `transform`) registered as an `APP_PIPE` provider in `AppModule` — applies to both the real bootstrap (`main.ts`) and Nest testing modules (e2e tests), so no per-test setup is needed.
-- `.env` (gitignored, not committed) holds `DATABASE_URL` and `JWT_SECRET`; it's loaded via `import 'dotenv/config'` at the top of `app.module.ts`, which must stay the first import in that file so env vars are populated before other modules (e.g. `AuthModule`'s `JwtModule.register(...)`) read `process.env` during module evaluation.
+- `.env` (gitignored, not committed) holds `DATABASE_URL`, `JWT_SECRET`, and `PORT` (set to `3001` in development to avoid colliding with `apps/web`'s default port 3000; `apps/web`'s `.env.example` assumes the API runs on port 3001); it's loaded via `import 'dotenv/config'` at the top of `app.module.ts`, which must stay the first import in that file so env vars are populated before other modules (e.g. `AuthModule`'s `JwtModule.register(...)`) read `process.env` during module evaluation.
 
 ### Database — Prisma
 
