@@ -35,7 +35,7 @@ Any per-app script can also be run via `npm run <script> --workspace=apps/web` (
 ## Architecture notes
 
 - The two apps are fully independent — no shared package/lib between them yet. There is no cross-app import boundary to maintain.
-- `apps/web` still reflects the unmodified output of `create-next-app`. `apps/api` has a custom `AuthModule` (login/registration, JWT) backed by Prisma/Postgres — see `apps/api/CLAUDE.md` for details. Consult each app's own CLAUDE.md for framework-specific conventions before adding code.
+- `apps/web` uses HeroUI v3 (`@heroui/react`) on Tailwind CSS v4 for UI, and has a `/register` page wired to the API's `auth/register` endpoint — see `apps/web/CLAUDE.md` for details. `apps/api` has a custom `AuthModule` (login/registration, JWT) backed by Prisma/Postgres — see `apps/api/CLAUDE.md` for details. Consult each app's own CLAUDE.md for framework-specific conventions before adding code.
 - The root `docker-compose.yml` runs a Postgres instance (`purple-claude-expert-postgres`) used by `apps/api` in development and for its e2e tests. Start it with `docker compose up -d` before running `apps/api` or its e2e suite.
 
 ## Keeping documentation current
