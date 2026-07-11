@@ -41,10 +41,20 @@ To run a single unit test file: `npx jest src/app.controller.spec.ts`. To run a 
 
 ### Auth module
 
-- `AuthModule` (`src/auth/`) exposes `POST /auth/register` and `POST /auth/login`, both accepting `{ email, password }` and returning `{ accessToken }` (JWT via `@nestjs/jwt`).
-- `register` creates a new `User` (bcrypt-hashed password), rejecting an already-registered email with `409`. `login` only looks up an existing user and never creates one, rejecting with `401` on a missing user or wrong password. Request bodies are validated with `class-validator` DTOs (`src/auth/dto/`).
+- `AuthModule` (`src/auth/`) exposes `POST /auth/register` and `POST /auth/login`, both accepting `{ email, password }` and returning `{ accessToken }` (JWT via `@nestjs/jwt`). It owns token issuance/verification only — it has no direct dependency on `PrismaService` or the `User` table.
+- `register` and `login` dispatch into the `UsersModule` via `@nestjs/cqrs`'s `CommandBus`/`QueryBus` (see "Users module" below) and wrap the result in a signed JWT. Request bodies are validated with `class-validator` DTOs (`src/auth/dto/`).
 - `AuthModule` also provides route protection for other modules: `JwtAuthGuard` (`src/auth/guards/jwt-auth.guard.ts`) is a hand-written `CanActivate` (no Passport dependency) that reads the `Authorization: Bearer <token>` header, verifies it via the shared `JwtService`, and attaches `{ userId, email }` to `request.user`. The `@CurrentUser()` param decorator (`src/auth/decorators/current-user.decorator.ts`) reads it back out. `AuthModule` exports both `JwtModule` and `JwtAuthGuard` so other modules can `imports: [AuthModule]` and use `@UseGuards(JwtAuthGuard)` + `@CurrentUser()` without redeclaring JWT config.
 - e2e coverage: `test/auth.e2e-spec.ts`, truncating the `user` table (via `PrismaService`) between tests against the real dev Postgres.
+
+### Users module
+
+- `UsersModule` (`src/users/`) is the sole owner of the `User` entity: creation, lookup, and credential verification. It has no controller — it's consumed only by other backend modules, currently `AuthModule`.
+- Communication with `AuthModule` happens exclusively through `@nestjs/cqrs` (`CommandBus`/`QueryBus`); the two modules never import each other directly. Handlers are plain providers registered in `UsersModule`, discovered automatically by Nest's CQRS explorer once both `CqrsModule` (imported in `AuthModule`) and `UsersModule` (imported in `AppModule`) are part of the module graph.
+- `CreateUserCommand { email, password }` (`src/users/commands/`) → `CreateUserHandler`: rejects an already-registered email with `ConflictException` (409), bcrypt-hashes the password, creates the `User`, and returns its public fields.
+- `FindUserByEmailQuery { email }` (`src/users/queries/`) → `FindUserByEmailHandler`: looks up a user by email.
+- `ValidateUserCredentialsQuery { email, password }` (`src/users/queries/`) → `ValidateUserCredentialsHandler`: looks up a user and bcrypt-compares the password, returning `null` on either a missing user or a wrong password (the two failure modes are indistinguishable to the caller, matching `AuthModule`'s `401` behavior).
+- All three handlers return (or accept, for the two queries) only the public shape `PublicUser { id, email }` (`src/users/types/public-user.ts`) — `passwordHash` never leaves the module.
+- Handler unit tests mock `PrismaService` directly; there is no e2e suite specific to `UsersModule` since its behavior is fully exercised through `test/auth.e2e-spec.ts`.
 
 ### Meetings module
 
