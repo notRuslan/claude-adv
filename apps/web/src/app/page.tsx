@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from 'react';
 import { useRouter } from 'next/navigation';
-import { Alert, Badge, Button, Card } from '@heroui/react';
+import { Alert, Button, Card } from '@heroui/react';
 
 import { clearAccessToken, getAccessToken, getCurrentUser } from '@/lib/auth';
 import type { CurrentUser } from '@/lib/auth';
@@ -40,12 +40,14 @@ function MeetingItem({
 
   return (
     <Card>
-      <Card.Content className="flex flex-col gap-1">
-        <div className="flex items-center justify-between gap-2">
-          <span className="font-medium">{meeting.title}</span>
-          <Badge color={isOrganizer ? 'accent' : 'default'}>
+      <Card.Content className="flex min-w-0 flex-col gap-1">
+        <div className="flex min-w-0 items-center justify-between gap-2">
+          <span className="min-w-0 truncate font-medium">{meeting.title}</span>
+          <span
+            className={`${styles.roleBadge} ${isOrganizer ? styles.roleBadgeOrganizer : ''}`}
+          >
             {isOrganizer ? 'Организатор' : 'Участник'}
-          </Badge>
+          </span>
         </div>
         <span className={styles.meetingDate}>
           {formatMeetingDate(meeting.date)}
@@ -143,7 +145,7 @@ export default function HomePage() {
       <div className={styles.container}>
         <header className={styles.header}>
           <span className={styles.userEmail}>{currentUser.email}</span>
-          <Button onPress={onLogout} size="sm" variant="secondary">
+          <Button onPress={onLogout} variant="secondary">
             Выйти
           </Button>
         </header>

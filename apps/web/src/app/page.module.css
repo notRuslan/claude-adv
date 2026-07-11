@@ -75,3 +75,32 @@
   justify-content: center;
   min-height: 100%;
 }
+
+.roleBadge {
+  flex-shrink: 0;
+  padding: 0.125rem 0.625rem;
+  border-radius: 9999px;
+  font-size: 0.75rem;
+  font-weight: 500;
+  line-height: 1.5;
+  white-space: nowrap;
+  background: #e5e7eb;
+  color: #1f2937;
+}
+
+.roleBadgeOrganizer {
+  background: #4338ca;
+  color: #fff;
+}
+
+@media (prefers-color-scheme: dark) {
+  .roleBadge {
+    background: #374151;
+    color: #f3f4f6;
+  }
+
+  .roleBadgeOrganizer {
+    background: #818cf8;
+    color: #1e1b4b;
+  }
+}
