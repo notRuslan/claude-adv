@@ -1,36 +1,25 @@
-import {
-  ConflictException,
-  Injectable,
-  UnauthorizedException,
-} from '@nestjs/common';
+import { Injectable, UnauthorizedException } from '@nestjs/common';
+import { CommandBus } from '@nestjs/cqrs';
 import { JwtService } from '@nestjs/jwt';
 import * as bcrypt from 'bcrypt';
 import { PrismaService } from '../prisma/prisma.service';
+import { CreateUserCommand } from '../users/commands/create-user.command';
+import { PublicUser } from '../users/types/public-user';
 import { RegisterDto } from './dto/register.dto';
 import { LoginDto } from './dto/login.dto';
-
-const BCRYPT_SALT_ROUNDS = 10;
 
 @Injectable()
 export class AuthService {
   constructor(
     private readonly prisma: PrismaService,
     private readonly jwtService: JwtService,
+    private readonly commandBus: CommandBus,
   ) {}
 
   async register(dto: RegisterDto): Promise<{ accessToken: string }> {
-    const existing = await this.prisma.user.findUnique({
-      where: { email: dto.email },
-    });
-    if (existing) {
-      throw new ConflictException('Email is already registered');
-    }
-
-    const passwordHash = await bcrypt.hash(dto.password, BCRYPT_SALT_ROUNDS);
-    const user = await this.prisma.user.create({
-      data: { email: dto.email, passwordHash },
-    });
-
+    const user = await this.commandBus.execute<CreateUserCommand, PublicUser>(
+      new CreateUserCommand(dto.email, dto.password),
+    );
     return { accessToken: this.issueToken(user.id, user.email) };
   }
 
