@@ -1,0 +1,44 @@
+.page {
+  display: flex;
+  flex: 1;
+  align-items: center;
+  justify-content: center;
+  min-height: 100%;
+  padding: 2rem 1rem;
+  background:
+    radial-gradient(circle at top, rgba(99, 102, 241, 0.12), transparent 60%),
+    var(--background);
+}
+
+.card {
+  width: 100%;
+  max-width: 26rem;
+}
+
+.footerLink {
+  text-align: center;
+  font-size: 0.875rem;
+}
+
+.passwordToggle {
+  margin: -0.625rem -0.75rem;
+  padding: 0.625rem 0.75rem;
+  border: none;
+  background: transparent;
+  color: var(--field-placeholder);
+  font-size: 0.8125rem;
+  font-weight: 500;
+  line-height: 1.25;
+  cursor: pointer;
+  white-space: nowrap;
+}
+
+.passwordToggle:hover {
+  color: var(--field-foreground);
+}
+
+.passwordToggle:focus-visible {
+  outline: 2px solid var(--field-border-focus);
+  outline-offset: -2px;
+  border-radius: 0.25rem;
+}
