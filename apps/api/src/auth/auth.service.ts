@@ -1,9 +1,8 @@
 import { Injectable, UnauthorizedException } from '@nestjs/common';
-import { CommandBus } from '@nestjs/cqrs';
+import { CommandBus, QueryBus } from '@nestjs/cqrs';
 import { JwtService } from '@nestjs/jwt';
-import * as bcrypt from 'bcrypt';
-import { PrismaService } from '../prisma/prisma.service';
 import { CreateUserCommand } from '../users/commands/create-user.command';
+import { ValidateUserCredentialsQuery } from '../users/queries/validate-user-credentials.query';
 import { PublicUser } from '../users/types/public-user';
 import { RegisterDto } from './dto/register.dto';
 import { LoginDto } from './dto/login.dto';
@@ -11,9 +10,9 @@ import { LoginDto } from './dto/login.dto';
 @Injectable()
 export class AuthService {
   constructor(
-    private readonly prisma: PrismaService,
     private readonly jwtService: JwtService,
     private readonly commandBus: CommandBus,
+    private readonly queryBus: QueryBus,
   ) {}
 
   async register(dto: RegisterDto): Promise<{ accessToken: string }> {
@@ -24,18 +23,12 @@ export class AuthService {
   }
 
   async login(dto: LoginDto): Promise<{ accessToken: string }> {
-    const user = await this.prisma.user.findUnique({
-      where: { email: dto.email },
-    });
-    if (!user) {
-      throw new UnauthorizedException('Invalid credentials');
-    }
+    const user = await this.queryBus.execute<
+      ValidateUserCredentialsQuery,
+      PublicUser | null
+    >(new ValidateUserCredentialsQuery(dto.email, dto.password));
 
-    const passwordMatches = await bcrypt.compare(
-      dto.password,
-      user.passwordHash,
-    );
-    if (!passwordMatches) {
+    if (!user) {
       throw new UnauthorizedException('Invalid credentials');
     }
 
