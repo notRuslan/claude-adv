@@ -6,8 +6,15 @@ import {
   HttpStatus,
   Param,
   Post,
+  UploadedFile,
   UseGuards,
+  UseInterceptors,
 } from '@nestjs/common';
+import { FileInterceptor } from '@nestjs/platform-express';
+import { diskStorage } from 'multer';
+import { randomUUID } from 'crypto';
+import { extname } from 'path';
+import { mkdirSync, unlink } from 'fs';
 import { JwtAuthGuard } from '../auth/guards/jwt-auth.guard';
 import { CurrentUser } from '../auth/decorators/current-user.decorator';
 import type { AuthenticatedUser } from '../auth/guards/jwt-auth.guard';
@@ -36,5 +43,41 @@ export class MeetingsController {
   @Get(':id')
   findOne(@CurrentUser() user: AuthenticatedUser, @Param('id') id: string) {
     return this.meetingsService.findOne(id, user.userId);
+  }
+
+  @Post(':id/files')
+  @HttpCode(HttpStatus.CREATED)
+  @UseInterceptors(
+    FileInterceptor('file', {
+      storage: diskStorage({
+        destination: (_req, _file, callback) => {
+          const uploadsDir = process.env.UPLOADS_DIR as string;
+          mkdirSync(uploadsDir, { recursive: true });
+          callback(null, uploadsDir);
+        },
+        filename: (_req, file, callback) => {
+          callback(null, `${randomUUID()}${extname(file.originalname)}`);
+        },
+      }),
+    }),
+  )
+  async uploadFile(
+    @CurrentUser() user: AuthenticatedUser,
+    @Param('id') id: string,
+    @UploadedFile() file: Express.Multer.File,
+  ) {
+    try {
+      await this.meetingsService.assertOrganizer(id, user.userId);
+    } catch (error) {
+      unlink(file.path, () => undefined);
+      throw error;
+    }
+
+    return this.meetingsService.addFile(id, user.userId, {
+      originalName: file.originalname,
+      storedName: file.filename,
+      size: file.size,
+      mimeType: file.mimetype,
+    });
   }
 }

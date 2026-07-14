@@ -93,9 +93,7 @@ describe('Meeting files (e2e)', () => {
       const organizerToken = await registerAndLogin(ORGANIZER_EMAIL);
       const meetingId = await createMeeting(organizerToken);
 
-      const response = await uploadFile(organizerToken, meetingId).expect(
-        201,
-      );
+      const response = await uploadFile(organizerToken, meetingId).expect(201);
 
       const body = response.body as MeetingFileResponseBody;
       expect(body.originalName).toBe('sample.txt');
@@ -131,9 +129,11 @@ describe('Meeting files (e2e)', () => {
       const organizerToken = await registerAndLogin(ORGANIZER_EMAIL);
       const meetingId = await createMeeting(organizerToken);
 
+      // No .attach() here: JwtAuthGuard rejects before the multipart body
+      // interceptor runs, and an unconsumed multipart stream on a keep-alive
+      // connection causes a raw ECONNRESET instead of a clean HTTP response.
       await request(app.getHttpServer())
         .post(`/meetings/${meetingId}/files`)
-        .attach('file', SAMPLE_FILE_PATH)
         .expect(401);
     });
   });
