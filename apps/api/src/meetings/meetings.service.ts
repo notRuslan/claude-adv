@@ -111,4 +111,27 @@ export class MeetingsService {
       },
     });
   }
+
+  async listFiles(meetingId: string, userId: string) {
+    await this.findOne(meetingId, userId);
+
+    return this.prisma.meetingFile.findMany({
+      where: { meetingId },
+      orderBy: { uploadedAt: 'asc' },
+    });
+  }
+
+  async getFileForDownload(meetingId: string, fileId: string, userId: string) {
+    await this.findOne(meetingId, userId);
+
+    const file = await this.prisma.meetingFile.findUnique({
+      where: { id: fileId },
+    });
+
+    if (!file || file.meetingId !== meetingId) {
+      throw new NotFoundException('File not found');
+    }
+
+    return file;
+  }
 }
