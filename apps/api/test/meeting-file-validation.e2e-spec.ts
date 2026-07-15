@@ -123,6 +123,18 @@ describe('Meeting file validation (e2e)', () => {
       const after = await prisma.meetingFile.count();
       expect(after).toBe(before);
     });
+
+    it('accepts an allowed extension regardless of case', async () => {
+      const organizerToken = await registerAndLogin(ORGANIZER_EMAIL);
+      const meetingId = await createMeeting(organizerToken);
+
+      await uploadBuffer(
+        organizerToken,
+        meetingId,
+        Buffer.from('placeholder content'),
+        'UPPERCASE.MP4',
+      ).expect(201);
+    });
   });
 
   describe('file size limit', () => {
@@ -132,6 +144,10 @@ describe('Meeting file validation (e2e)', () => {
 
       const maxSize = Number(process.env.MAX_FILE_SIZE_BYTES);
       const oversizedBuffer = Buffer.alloc(maxSize + 1);
+      const uploadsDir = process.env.UPLOADS_DIR as string;
+      const filesBefore = fs.existsSync(uploadsDir)
+        ? fs.readdirSync(uploadsDir)
+        : [];
 
       const before = await prisma.meetingFile.count();
 
@@ -144,6 +160,13 @@ describe('Meeting file validation (e2e)', () => {
 
       const after = await prisma.meetingFile.count();
       expect(after).toBe(before);
+
+      // multer aborts and discards the partial file itself on a
+      // LIMIT_FILE_SIZE error; assert no orphaned file is left on disk.
+      const filesAfter = fs.existsSync(uploadsDir)
+        ? fs.readdirSync(uploadsDir)
+        : [];
+      expect(filesAfter).toEqual(filesBefore);
     });
 
     it('accepts a file within the configured maximum size', async () => {

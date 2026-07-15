@@ -21,6 +21,7 @@ import { CurrentUser } from '../auth/decorators/current-user.decorator';
 import type { AuthenticatedUser } from '../auth/guards/jwt-auth.guard';
 import { MeetingsService } from './meetings.service';
 import { CreateMeetingDto } from './dto/create-meeting.dto';
+import { parseMaxFileSizeBytes } from './parse-max-file-size-bytes';
 
 const ALLOWED_FILE_EXTENSIONS = [
   '.mp4',
@@ -36,7 +37,9 @@ const ALLOWED_FILE_EXTENSIONS = [
   '.txt',
 ];
 
-const MAX_FILE_SIZE_BYTES = Number(process.env.MAX_FILE_SIZE_BYTES);
+const MAX_FILE_SIZE_BYTES = parseMaxFileSizeBytes(
+  process.env.MAX_FILE_SIZE_BYTES,
+);
 
 @UseGuards(JwtAuthGuard)
 @Controller('meetings')
