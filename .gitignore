@@ -34,3 +34,5 @@ coverage/
 .agents/
 .claude/skills/
 skills-lock.json
+/screenshots
+.playwright-mcp/

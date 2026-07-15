@@ -36,3 +36,5 @@ Skipping either step means the task is not finished, even if the code compiles a
 ## Keeping documentation current
 
 When routing conventions, data-fetching patterns, state management, or other architectural decisions are introduced or changed here, update this file (and the root `CLAUDE.md` if it affects cross-app structure) in the same change.
+
+All screenshots save to /screenshots folder
