@@ -22,6 +22,22 @@ import type { AuthenticatedUser } from '../auth/guards/jwt-auth.guard';
 import { MeetingsService } from './meetings.service';
 import { CreateMeetingDto } from './dto/create-meeting.dto';
 
+const ALLOWED_FILE_EXTENSIONS = [
+  '.mp4',
+  '.mov',
+  '.webm',
+  '.mp3',
+  '.m4a',
+  '.wav',
+  '.pdf',
+  '.docx',
+  '.xlsx',
+  '.pptx',
+  '.txt',
+];
+
+const MAX_FILE_SIZE_BYTES = Number(process.env.MAX_FILE_SIZE_BYTES);
+
 @UseGuards(JwtAuthGuard)
 @Controller('meetings')
 export class MeetingsController {
@@ -60,6 +76,20 @@ export class MeetingsController {
           callback(null, `${randomUUID()}${extname(file.originalname)}`);
         },
       }),
+      limits: { fileSize: MAX_FILE_SIZE_BYTES },
+      fileFilter: (_req, file, callback) => {
+        const extension = extname(file.originalname).toLowerCase();
+        if (!ALLOWED_FILE_EXTENSIONS.includes(extension)) {
+          callback(
+            new BadRequestException(
+              `Unsupported file type "${extension}". Allowed types: ${ALLOWED_FILE_EXTENSIONS.join(', ')}`,
+            ),
+            false,
+          );
+          return;
+        }
+        callback(null, true);
+      },
     }),
   )
   async uploadFile(

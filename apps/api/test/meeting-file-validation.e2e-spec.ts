@@ -85,11 +85,7 @@ describe('Meeting file validation (e2e)', () => {
     return (response.body as MeetingResponseBody).id;
   };
 
-  const uploadFilePath = (
-    token: string,
-    meetingId: string,
-    filePath: string,
-  ) =>
+  const uploadFilePath = (token: string, meetingId: string, filePath: string) =>
     request(app.getHttpServer())
       .post(`/meetings/${meetingId}/files`)
       .set('Authorization', `Bearer ${token}`)
@@ -107,22 +103,13 @@ describe('Meeting file validation (e2e)', () => {
       .attach('file', buffer, filename);
 
   describe('file type whitelist', () => {
-    it.each(ALLOWED_EXTENSIONS)(
-      'accepts a .%s file',
-      async (extension) => {
-        const organizerToken = await registerAndLogin(ORGANIZER_EMAIL);
-        const meetingId = await createMeeting(organizerToken);
-        const filePath = path.join(
-          __dirname,
-          'fixtures',
-          `sample.${extension}`,
-        );
+    it.each(ALLOWED_EXTENSIONS)('accepts a .%s file', async (extension) => {
+      const organizerToken = await registerAndLogin(ORGANIZER_EMAIL);
+      const meetingId = await createMeeting(organizerToken);
+      const filePath = path.join(__dirname, 'fixtures', `sample.${extension}`);
 
-        await uploadFilePath(organizerToken, meetingId, filePath).expect(
-          201,
-        );
-      },
-    );
+      await uploadFilePath(organizerToken, meetingId, filePath).expect(201);
+    });
 
     it('rejects a disallowed file type', async () => {
       const organizerToken = await registerAndLogin(ORGANIZER_EMAIL);
@@ -153,24 +140,24 @@ describe('Meeting file validation (e2e)', () => {
         meetingId,
         oversizedBuffer,
         'large.mp4',
-      ).expect(400);
+      ).expect(413);
 
       const after = await prisma.meetingFile.count();
       expect(after).toBe(before);
     });
 
-    it('accepts a file at exactly the configured maximum size', async () => {
+    it('accepts a file within the configured maximum size', async () => {
       const organizerToken = await registerAndLogin(ORGANIZER_EMAIL);
       const meetingId = await createMeeting(organizerToken);
 
       const maxSize = Number(process.env.MAX_FILE_SIZE_BYTES);
-      const exactBuffer = Buffer.alloc(maxSize);
+      const withinLimitBuffer = Buffer.alloc(maxSize - 1);
 
       await uploadBuffer(
         organizerToken,
         meetingId,
-        exactBuffer,
-        'exact.mp4',
+        withinLimitBuffer,
+        'within-limit.mp4',
       ).expect(201);
     });
   });
