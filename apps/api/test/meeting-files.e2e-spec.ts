@@ -125,6 +125,16 @@ describe('Meeting files (e2e)', () => {
       await uploadFile(organizerToken, NON_EXISTENT_MEETING_ID).expect(404);
     });
 
+    it('rejects the request when no file is attached', async () => {
+      const organizerToken = await registerAndLogin(ORGANIZER_EMAIL);
+      const meetingId = await createMeeting(organizerToken);
+
+      await request(app.getHttpServer())
+        .post(`/meetings/${meetingId}/files`)
+        .set('Authorization', `Bearer ${organizerToken}`)
+        .expect(400);
+    });
+
     it('rejects the request when unauthenticated', async () => {
       const organizerToken = await registerAndLogin(ORGANIZER_EMAIL);
       const meetingId = await createMeeting(organizerToken);

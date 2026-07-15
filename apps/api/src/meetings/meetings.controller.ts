@@ -1,4 +1,5 @@
 import {
+  BadRequestException,
   Body,
   Controller,
   Get,
@@ -14,7 +15,7 @@ import { FileInterceptor } from '@nestjs/platform-express';
 import { diskStorage } from 'multer';
 import { randomUUID } from 'crypto';
 import { extname } from 'path';
-import { mkdirSync, unlink } from 'fs';
+import { mkdirSync, promises as fsPromises } from 'fs';
 import { JwtAuthGuard } from '../auth/guards/jwt-auth.guard';
 import { CurrentUser } from '../auth/decorators/current-user.decorator';
 import type { AuthenticatedUser } from '../auth/guards/jwt-auth.guard';
@@ -64,12 +65,16 @@ export class MeetingsController {
   async uploadFile(
     @CurrentUser() user: AuthenticatedUser,
     @Param('id') id: string,
-    @UploadedFile() file: Express.Multer.File,
+    @UploadedFile() file?: Express.Multer.File,
   ) {
+    if (!file) {
+      throw new BadRequestException('file is required');
+    }
+
     try {
       await this.meetingsService.assertOrganizer(id, user.userId);
     } catch (error) {
-      unlink(file.path, () => undefined);
+      await fsPromises.unlink(file.path).catch(() => undefined);
       throw error;
     }
 
