@@ -7,6 +7,8 @@ import {
   HttpStatus,
   Param,
   Post,
+  Res,
+  StreamableFile,
   UploadedFile,
   UseGuards,
   UseInterceptors,
@@ -14,8 +16,9 @@ import {
 import { FileInterceptor } from '@nestjs/platform-express';
 import { diskStorage } from 'multer';
 import { randomUUID } from 'crypto';
-import { extname } from 'path';
-import { mkdirSync, promises as fsPromises } from 'fs';
+import { extname, join } from 'path';
+import { createReadStream, mkdirSync, promises as fsPromises } from 'fs';
+import type { Response } from 'express';
 import { JwtAuthGuard } from '../auth/guards/jwt-auth.guard';
 import { CurrentUser } from '../auth/decorators/current-user.decorator';
 import type { AuthenticatedUser } from '../auth/guards/jwt-auth.guard';
@@ -117,5 +120,34 @@ export class MeetingsController {
       size: file.size,
       mimeType: file.mimetype,
     });
+  }
+
+  @Get(':id/files')
+  listFiles(@CurrentUser() user: AuthenticatedUser, @Param('id') id: string) {
+    return this.meetingsService.listFiles(id, user.userId);
+  }
+
+  @Get(':id/files/:fileId')
+  async downloadFile(
+    @CurrentUser() user: AuthenticatedUser,
+    @Param('id') id: string,
+    @Param('fileId') fileId: string,
+    @Res({ passthrough: true }) res: Response,
+  ) {
+    const file = await this.meetingsService.getFileForDownload(
+      id,
+      fileId,
+      user.userId,
+    );
+
+    const uploadsDir = process.env.UPLOADS_DIR as string;
+    res.set({
+      'Content-Type': file.mimeType,
+      'Content-Disposition': `attachment; filename="${file.originalName}"`,
+    });
+
+    return new StreamableFile(
+      createReadStream(join(uploadsDir, file.storedName)),
+    );
   }
 }
