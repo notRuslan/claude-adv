@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from 'react';
 import { useRouter } from 'next/navigation';
+import Link from 'next/link';
 import { Alert, Button, Card } from '@heroui/react';
 
 import { clearAccessToken, getAccessToken, getCurrentUser } from '@/lib/auth';
@@ -33,26 +34,30 @@ function MeetingItem({
     .join(', ');
 
   return (
-    <Card>
-      <Card.Content className="flex min-w-0 flex-col gap-1">
-        <div className="flex min-w-0 items-center justify-between gap-2">
-          <span className="min-w-0 truncate font-medium">{meeting.title}</span>
-          <span
-            className={`${styles.roleBadge} ${isOrganizer ? styles.roleBadgeOrganizer : ''}`}
-          >
-            {isOrganizer ? 'Организатор' : 'Участник'}
+    <Link className={styles.meetingCardLink} href={`/meetings/${meeting.id}`}>
+      <Card>
+        <Card.Content className="flex min-w-0 flex-col gap-1">
+          <div className="flex min-w-0 items-center justify-between gap-2">
+            <span className="min-w-0 truncate font-medium">
+              {meeting.title}
+            </span>
+            <span
+              className={`${styles.roleBadge} ${isOrganizer ? styles.roleBadgeOrganizer : ''}`}
+            >
+              {isOrganizer ? 'Организатор' : 'Участник'}
+            </span>
+          </div>
+          <span className={styles.meetingDate}>
+            {formatMeetingDate(meeting.date)}
           </span>
-        </div>
-        <span className={styles.meetingDate}>
-          {formatMeetingDate(meeting.date)}
-        </span>
-        {participantEmails ? (
-          <span className={styles.meetingParticipants}>
-            Участники: {participantEmails}
-          </span>
-        ) : null}
-      </Card.Content>
-    </Card>
+          {participantEmails ? (
+            <span className={styles.meetingParticipants}>
+              Участники: {participantEmails}
+            </span>
+          ) : null}
+        </Card.Content>
+      </Card>
+    </Link>
   );
 }
 
