@@ -196,7 +196,7 @@ describe('Meeting file listing and download (e2e)', () => {
         .set('Authorization', `Bearer ${organizerToken}`)
         .expect(200);
 
-      const disposition = response.headers['content-disposition'] as string;
+      const disposition = response.headers['content-disposition'];
       expect(disposition).toContain(
         `filename*=UTF-8''${encodeURIComponent('sample.txt')}`,
       );
