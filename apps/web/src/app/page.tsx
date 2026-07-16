@@ -6,6 +6,7 @@ import { Alert, Button, Card } from '@heroui/react';
 
 import { clearAccessToken, getAccessToken, getCurrentUser } from '@/lib/auth';
 import type { CurrentUser } from '@/lib/auth';
+import { formatMeetingDate } from '@/lib/format';
 import styles from './page.module.css';
 
 const API_URL = process.env.NEXT_PUBLIC_API_URL;
@@ -18,13 +19,6 @@ type Meeting = {
   organizerId: string;
   participants: { id: string; email: string }[];
 };
-
-function formatMeetingDate(isoDate: string): string {
-  return new Date(isoDate).toLocaleString('ru-RU', {
-    dateStyle: 'medium',
-    timeStyle: 'short',
-  });
-}
 
 function MeetingItem({
   meeting,
