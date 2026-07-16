@@ -119,6 +119,21 @@ describe('Meeting file listing and download (e2e)', () => {
       expect(body[0].size).toBeGreaterThan(0);
     });
 
+    it('does not expose internal storage fields', async () => {
+      const organizerToken = await registerAndLogin(ORGANIZER_EMAIL);
+      const meetingId = await createMeeting(organizerToken);
+      await uploadFile(organizerToken, meetingId);
+
+      const response = await request(app.getHttpServer())
+        .get(`/meetings/${meetingId}/files`)
+        .set('Authorization', `Bearer ${organizerToken}`)
+        .expect(200);
+
+      const body = response.body as Record<string, unknown>[];
+      expect(body[0]).not.toHaveProperty('storedName');
+      expect(body[0]).not.toHaveProperty('uploadedById');
+    });
+
     it('lets a participant list uploaded files', async () => {
       const organizerToken = await registerAndLogin(ORGANIZER_EMAIL);
       const participantToken = await registerAndLogin(PARTICIPANT_EMAIL);
@@ -169,6 +184,22 @@ describe('Meeting file listing and download (e2e)', () => {
 
       expect(response.text).toBe(SAMPLE_FILE_CONTENT);
       expect(response.headers['content-disposition']).toContain('sample.txt');
+    });
+
+    it('includes a UTF-8 extended filename alongside the ascii one', async () => {
+      const organizerToken = await registerAndLogin(ORGANIZER_EMAIL);
+      const meetingId = await createMeeting(organizerToken);
+      const file = await uploadFile(organizerToken, meetingId);
+
+      const response = await request(app.getHttpServer())
+        .get(`/meetings/${meetingId}/files/${file.id}`)
+        .set('Authorization', `Bearer ${organizerToken}`)
+        .expect(200);
+
+      const disposition = response.headers['content-disposition'];
+      expect(disposition).toContain(
+        `filename*=UTF-8''${encodeURIComponent('sample.txt')}`,
+      );
     });
 
     it('lets a participant download a file', async () => {

@@ -104,3 +104,20 @@
     color: #1e1b4b;
   }
 }
+
+.meetingCardLink {
+  display: block;
+  text-decoration: none;
+  color: inherit;
+  border-radius: inherit;
+  transition: opacity 0.15s ease;
+}
+
+.meetingCardLink:hover {
+  opacity: 0.85;
+}
+
+.meetingCardLink:focus-visible {
+  outline: 2px solid #6366f1;
+  outline-offset: 2px;
+}

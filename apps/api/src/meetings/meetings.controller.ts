@@ -25,6 +25,7 @@ import type { AuthenticatedUser } from '../auth/guards/jwt-auth.guard';
 import { MeetingsService } from './meetings.service';
 import { CreateMeetingDto } from './dto/create-meeting.dto';
 import { parseMaxFileSizeBytes } from './parse-max-file-size-bytes';
+import { buildContentDisposition } from './content-disposition';
 
 const ALLOWED_FILE_EXTENSIONS = [
   '.mp4',
@@ -143,7 +144,7 @@ export class MeetingsController {
     const uploadsDir = process.env.UPLOADS_DIR as string;
     res.set({
       'Content-Type': file.mimeType,
-      'Content-Disposition': `attachment; filename="${file.originalName}"`,
+      'Content-Disposition': buildContentDisposition(file.originalName),
     });
 
     return new StreamableFile(

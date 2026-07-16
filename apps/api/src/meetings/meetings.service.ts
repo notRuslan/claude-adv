@@ -118,6 +118,14 @@ export class MeetingsService {
     return this.prisma.meetingFile.findMany({
       where: { meetingId },
       orderBy: { uploadedAt: 'asc' },
+      select: {
+        id: true,
+        originalName: true,
+        size: true,
+        mimeType: true,
+        uploadedAt: true,
+        meetingId: true,
+      },
     });
   }
 
