@@ -11,18 +11,25 @@ npm run start            # next start — serve the production build
 npm run lint              # eslint
 npm run format            # prettier --write .
 npm run format:check       # prettier --check .
+npm run test:e2e           # playwright test — e2e suite (see "End-to-end testing" below)
 ```
-
-There is no test runner configured yet.
 
 ## Architecture
 
 - Next.js App Router, TypeScript, path alias `@/*` → `src/*`.
-- Routes/pages live under `src/app` (`src/app/layout.tsx`, `src/app/page.tsx`, `src/app/register/page.tsx`, `src/app/login/page.tsx`). `/` is a protected dashboard (redirects to `/login` if unauthenticated), `/register` and `/login` are public.
+- Routes/pages live under `src/app` (`src/app/layout.tsx`, `src/app/page.tsx`, `src/app/register/page.tsx`, `src/app/login/page.tsx`, `src/app/meetings/[id]/page.tsx`). `/` is a protected dashboard (redirects to `/login` if unauthenticated) listing the current user's meetings as clickable cards; `/register` and `/login` are public; `/meetings/[id]` is a protected meeting details page (same client-side auth-guard pattern as `/`) showing the meeting's title/date and its file list (name, size, upload date), with `«Файлы пока не загружены»` as the empty state. `403`/`404` responses from `GET /meetings/:id` render an in-page message (`«Доступ запрещён»`/`«Встреча не найдена»`) rather than using Next.js `not-found`/`error` boundaries, matching the rest of the app's client-side-only route protection.
 - ESLint config (`eslint.config.mjs`) is flat-config based: `eslint-config-next` (`core-web-vitals` + `typescript`) plus `eslint-config-prettier` to disable stylistic rules that conflict with Prettier.
 - UI library: **HeroUI v3** (`@heroui/react`, `@heroui/styles`), built on **Tailwind CSS v4** (`tailwindcss`, `@tailwindcss/postcss`, `postcss.config.mjs`). `src/app/globals.css` imports `tailwindcss` then `@heroui/styles` (order matters). No `HeroUIProvider` is needed (v3 requires none). HeroUI components use the compound-component pattern (`Card.Header`, `Form`, `TextField` + `Label`/`Input`/`FieldError`, etc.) and `onPress` instead of `onClick`; fetch component docs before adding new ones rather than relying on v2-era assumptions.
 - Client-side pages that call the API (e.g. `register`) read `process.env.NEXT_PUBLIC_API_URL` (configured in `.env.local`; see `.env.example` as a template and root `CLAUDE.md` for details) and `fetch` the Nest.js backend directly from the browser; no server actions or route handlers are used yet.
-- No global state management has been introduced; auth state is a plain `localStorage` token (`accessToken`) read/write in the page component that needs it. `src/lib/auth.ts` centralizes reading/clearing the token and decoding the current user (`{ userId, email }`) from the JWT payload client-side (no `/auth/me` endpoint exists — the JWT already carries `sub`/`email`, see `apps/api/src/auth/auth.service.ts`). Route protection (e.g. on `/`) is a client-side `useEffect` check on mount that redirects to `/login` via `router.replace` when no valid token is found — there is no middleware or cookie-based auth, since the token lives in `localStorage`, which the server cannot read before render.
+- No global state management has been introduced; auth state is a plain `localStorage` token (`accessToken`) read/write in the page component that needs it. `src/lib/auth.ts` centralizes reading/clearing the token and decoding the current user (`{ userId, email }`) from the JWT payload client-side (no `/auth/me` endpoint exists — the JWT already carries `sub`/`email`, see `apps/api/src/auth/auth.service.ts`). Route protection (e.g. on `/`, `/meetings/[id]`) is a client-side `useEffect` check on mount that redirects to `/login` via `router.replace` when no valid token is found — there is no middleware or cookie-based auth, since the token lives in `localStorage`, which the server cannot read before render.
+- `src/lib/format.ts` centralizes locale-aware formatting shared across pages: `formatMeetingDate(isoDate)` (`Intl`/`toLocaleString('ru-RU', { dateStyle: 'medium', timeStyle: 'short' })`) and `formatFileSize(bytes)` (Russian unit labels `Б`/`КБ`/`МБ`/`ГБ`, one decimal place above 1024 bytes). Both `/` (meeting dates) and `/meetings/[id]` (meeting date, file upload dates/sizes) import from here rather than duplicating formatting logic.
+
+## End-to-end testing
+
+- `@playwright/test` (added in phase 4) is the e2e runner; there is no other test runner in `apps/web`. Run with `npm run test:e2e` (from `apps/web`, or `--workspace=apps/web` from the repo root) — this starts `next dev` itself via Playwright's `webServer` config (`playwright.config.ts`) and requires the Chromium browser installed once via `npx playwright install chromium`.
+- Tests live in `apps/web/tests/*.e2e-spec.ts` (a custom `testMatch` in `playwright.config.ts` recognizes this suffix; Playwright's default pattern only matches `*.spec.ts`/`*.test.ts`, not the hyphenated `*.e2e-spec.ts` convention shared with `apps/api`).
+- Tests that exercise a page fetching from `apps/api` mock the network via Playwright's `page.route()` against `NEXT_PUBLIC_API_URL` (e.g. `http://localhost:3001/meetings/...`) rather than running a real backend/Postgres — see `apps/web/tests/meeting-details.e2e-spec.ts` for the pattern (`buildFakeAccessToken`/`signIn` seed `localStorage` directly, bypassing the login form, since these tests target a downstream page rather than auth itself).
+- **Important:** the npm script is deliberately named `test:e2e`, not `test`. The root `.husky/pre-commit` hook runs `npm test` at the repo root (`npm run test --workspaces --if-present`), which would otherwise run this Playwright suite (spinning up a dev server + browser) on every commit in the whole monorepo, including commits that don't touch `apps/web`.
 
 ## UI change verification (mandatory)
 
