@@ -20,6 +20,15 @@ const EXISTING_FILE = {
   meetingId: MEETING_ID,
 };
 
+const SECOND_FILE = {
+  id: 'file-2',
+  originalName: 'notes.txt',
+  size: 512,
+  mimeType: 'text/plain',
+  uploadedAt: '2026-07-19T09:05:00.000Z',
+  meetingId: MEETING_ID,
+};
+
 function buildFakeAccessToken(payload: { sub: string; email: string }) {
   const header = Buffer.from(
     JSON.stringify({ alg: 'none', typ: 'JWT' }),
@@ -130,5 +139,82 @@ test.describe('meeting details page - file download', () => {
 
     await expect(page.getByText('Файл не найден')).toBeVisible();
     await expect(page.getByText('agenda.pdf')).toBeVisible();
+  });
+
+  test('downloading one file does not clear the in-progress indicator of another', async ({
+    page,
+  }) => {
+    await signIn(page, MEETING.organizerId, 'organizer@example.com');
+
+    await page.route(`${API_URL}/meetings/${MEETING_ID}`, async (route) => {
+      await route.fulfill({ status: 200, json: MEETING });
+    });
+    await page.route(
+      `${API_URL}/meetings/${MEETING_ID}/files`,
+      async (route) => {
+        if (route.request().method() === 'GET') {
+          await route.fulfill({
+            status: 200,
+            json: [EXISTING_FILE, SECOND_FILE],
+          });
+          return;
+        }
+        await route.abort();
+      },
+    );
+
+    let resolveFirst: () => void;
+    const firstRequested = new Promise<void>((resolve) => {
+      resolveFirst = resolve;
+    });
+    await page.route(
+      `${API_URL}/meetings/${MEETING_ID}/files/${EXISTING_FILE.id}`,
+      async (route) => {
+        resolveFirst();
+        await new Promise((resolve) => setTimeout(resolve, 300));
+        await route.fulfill({
+          status: 200,
+          headers: {
+            'content-type': 'application/pdf',
+            'content-disposition': 'attachment; filename="agenda.pdf"',
+          },
+          body: Buffer.from('fake pdf content'),
+        });
+      },
+    );
+    await page.route(
+      `${API_URL}/meetings/${MEETING_ID}/files/${SECOND_FILE.id}`,
+      async (route) => {
+        await new Promise((resolve) => setTimeout(resolve, 900));
+        await route.fulfill({
+          status: 200,
+          headers: {
+            'content-type': 'text/plain',
+            'content-disposition': 'attachment; filename="notes.txt"',
+          },
+          body: Buffer.from('fake notes content'),
+        });
+      },
+    );
+
+    await page.goto(`/meetings/${MEETING_ID}`);
+
+    const firstDownload = page.waitForEvent('download');
+    await page.getByText('agenda.pdf').click();
+    await firstRequested;
+
+    const secondDownload = page.waitForEvent('download');
+    await page.getByText('notes.txt').click();
+
+    // The first (faster) download finishes while the second is still in flight.
+    await firstDownload;
+
+    // The second file must still show its in-progress state — a shared
+    // "clear on any finish" bug would wipe this out prematurely.
+    const secondFileItem = page.locator('li', { hasText: 'notes.txt' });
+    await expect(secondFileItem.getByText('Скачивание…')).toBeVisible();
+
+    await secondDownload;
+    await expect(secondFileItem.getByText('Скачивание…')).toHaveCount(0);
   });
 });
