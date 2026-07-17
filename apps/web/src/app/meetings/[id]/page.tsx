@@ -225,6 +225,7 @@ export default function MeetingDetailsPage() {
                 <input
                   ref={fileInputRef}
                   id="meeting-file-input"
+                  className={styles.uploadInput}
                   type="file"
                   disabled={uploadStatus === 'uploading'}
                   onChange={(event) =>
