@@ -45,6 +45,10 @@ export default function MeetingDetailsPage() {
   const [uploadStatus, setUploadStatus] = useState<UploadStatus>('idle');
   const [uploadError, setUploadError] = useState<string | null>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
+  const [downloadingFileId, setDownloadingFileId] = useState<string | null>(
+    null,
+  );
+  const [downloadError, setDownloadError] = useState<string | null>(null);
 
   useEffect(() => {
     const token = getAccessToken();
@@ -160,6 +164,54 @@ export default function MeetingDetailsPage() {
     }
   };
 
+  const onFileClick = async (file: MeetingFile) => {
+    const token = getAccessToken();
+    if (!token) {
+      router.replace('/login');
+      return;
+    }
+
+    setDownloadingFileId(file.id);
+    setDownloadError(null);
+
+    try {
+      const response = await fetch(
+        `${API_URL}/meetings/${meetingId}/files/${file.id}`,
+        { headers: { Authorization: `Bearer ${token}` } },
+      );
+
+      if (response.status === 401) {
+        clearAccessToken();
+        router.replace('/login');
+        return;
+      }
+
+      if (!response.ok) {
+        const body: { message?: string } = await response
+          .json()
+          .catch(() => ({}));
+        setDownloadError(body.message ?? 'Не удалось скачать файл.');
+        return;
+      }
+
+      const blob = await response.blob();
+      const objectUrl = URL.createObjectURL(blob);
+      const link = document.createElement('a');
+      link.href = objectUrl;
+      link.download = file.originalName;
+      document.body.appendChild(link);
+      link.click();
+      link.remove();
+      URL.revokeObjectURL(objectUrl);
+    } catch {
+      setDownloadError(
+        'Не удалось связаться с сервером. Проверьте соединение и попробуйте снова.',
+      );
+    } finally {
+      setDownloadingFileId(null);
+    }
+  };
+
   if (status === 'loading') {
     return <div className={styles.loadingState} />;
   }
@@ -259,21 +311,39 @@ export default function MeetingDetailsPage() {
             <ul className={styles.fileList}>
               {files.map((file) => (
                 <li key={file.id}>
-                  <Card>
-                    <Card.Content className="flex min-w-0 flex-col gap-1">
-                      <span className="min-w-0 truncate font-medium">
-                        {file.originalName}
-                      </span>
-                      <span className={styles.fileMeta}>
-                        {formatFileSize(file.size)} ·{' '}
-                        {formatMeetingDate(file.uploadedAt)}
-                      </span>
-                    </Card.Content>
-                  </Card>
+                  <button
+                    type="button"
+                    className={styles.fileButton}
+                    disabled={downloadingFileId === file.id}
+                    onClick={() => void onFileClick(file)}
+                  >
+                    <Card>
+                      <Card.Content className="flex min-w-0 flex-col gap-1">
+                        <span className="min-w-0 truncate font-medium">
+                          {file.originalName}
+                        </span>
+                        <span className={styles.fileMeta}>
+                          {formatFileSize(file.size)} ·{' '}
+                          {formatMeetingDate(file.uploadedAt)}
+                          {downloadingFileId === file.id
+                            ? ' · Скачивание…'
+                            : ''}
+                        </span>
+                      </Card.Content>
+                    </Card>
+                  </button>
                 </li>
               ))}
             </ul>
           )}
+          {downloadError ? (
+            <Alert aria-live="assertive" role="alert" status="danger">
+              <Alert.Indicator />
+              <Alert.Content>
+                <Alert.Description>{downloadError}</Alert.Description>
+              </Alert.Content>
+            </Alert>
+          ) : null}
         </section>
       </div>
     </div>
