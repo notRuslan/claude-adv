@@ -71,10 +71,6 @@
 .uploadInput {
   min-height: 2.75rem;
   padding: 0.5rem 0.75rem;
-  border: 1px solid var(--field-border, #d1d5db);
-  border-radius: 0.5rem;
-  background: var(--field-background, #fff);
-  color: var(--field-foreground);
   font-size: 0.875rem;
 }
 
