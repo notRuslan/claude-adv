@@ -1,4 +1,4 @@
-import { test, expect, type Page } from '@playwright/test';
+import { test, expect, type Page, type Route } from '@playwright/test';
 
 const API_URL = 'http://localhost:3001';
 const MEETING_ID = 'meeting-1';
@@ -28,7 +28,10 @@ function buildFakeAccessToken(payload: { sub: string; email: string }) {
   return `${header}.${body}.signature`;
 }
 
-async function mockMeeting(page: Page) {
+async function mockMeeting(
+  page: Page,
+  onUploadRequest?: (route: Route) => Promise<void>,
+) {
   await page.route(`${API_URL}/meetings/${MEETING_ID}`, async (route) => {
     await route.fulfill({ status: 200, json: MEETING });
   });
@@ -37,7 +40,11 @@ async function mockMeeting(page: Page) {
       await route.fulfill({ status: 200, json: [EXISTING_FILE] });
       return;
     }
-    await route.continue();
+    if (route.request().method() === 'POST' && onUploadRequest) {
+      await onUploadRequest(route);
+      return;
+    }
+    await route.abort();
   });
 }
 
@@ -79,35 +86,27 @@ test.describe('meeting details page - file upload', () => {
     page,
   }) => {
     await signIn(page, MEETING.organizerId, 'organizer@example.com');
-    await mockMeeting(page);
 
     let resolveUpload: () => void;
     const uploadStarted = new Promise<void>((resolve) => {
       resolveUpload = resolve;
     });
 
-    await page.route(
-      `${API_URL}/meetings/${MEETING_ID}/files`,
-      async (route) => {
-        if (route.request().method() !== 'POST') {
-          await route.continue();
-          return;
-        }
-        resolveUpload();
-        await new Promise((resolve) => setTimeout(resolve, 500));
-        await route.fulfill({
-          status: 201,
-          json: {
-            id: 'file-2',
-            originalName: 'recording.mp4',
-            size: 1024,
-            mimeType: 'video/mp4',
-            uploadedAt: '2026-07-21T09:00:00.000Z',
-            meetingId: MEETING_ID,
-          },
-        });
-      },
-    );
+    await mockMeeting(page, async (route) => {
+      resolveUpload();
+      await new Promise((resolve) => setTimeout(resolve, 500));
+      await route.fulfill({
+        status: 201,
+        json: {
+          id: 'file-2',
+          originalName: 'recording.mp4',
+          size: 1024,
+          mimeType: 'video/mp4',
+          uploadedAt: '2026-07-21T09:00:00.000Z',
+          meetingId: MEETING_ID,
+        },
+      });
+    });
 
     await page.goto(`/meetings/${MEETING_ID}`);
 
@@ -129,33 +128,28 @@ test.describe('meeting details page - file upload', () => {
     await expect(fileInput).toBeDisabled();
 
     await expect(page.getByText('recording.mp4')).toBeVisible();
-    await expect(page.getByRole('button', { name: 'Загрузить' })).toBeEnabled();
+    await expect(
+      page.getByRole('button', { name: 'Загрузить' }),
+    ).toBeVisible();
+    await expect(fileInput).toBeEnabled();
   });
 
   test('shows the backend error and keeps the form usable', async ({
     page,
   }) => {
     await signIn(page, MEETING.organizerId, 'organizer@example.com');
-    await mockMeeting(page);
 
-    await page.route(
-      `${API_URL}/meetings/${MEETING_ID}/files`,
-      async (route) => {
-        if (route.request().method() !== 'POST') {
-          await route.continue();
-          return;
-        }
-        await route.fulfill({
-          status: 400,
-          json: {
-            statusCode: 400,
-            message:
-              'Unsupported file type ".exe". Allowed types: .mp4, .mov, .webm, .mp3, .m4a, .wav, .pdf, .docx, .xlsx, .pptx, .txt',
-            error: 'Bad Request',
-          },
-        });
-      },
-    );
+    await mockMeeting(page, async (route) => {
+      await route.fulfill({
+        status: 400,
+        json: {
+          statusCode: 400,
+          message:
+            'Unsupported file type ".exe". Allowed types: .mp4, .mov, .webm, .mp3, .m4a, .wav, .pdf, .docx, .xlsx, .pptx, .txt',
+          error: 'Bad Request',
+        },
+      });
+    });
 
     await page.goto(`/meetings/${MEETING_ID}`);
 

@@ -53,6 +53,21 @@
   color: var(--field-foreground);
 }
 
+.uploadRow {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: 1rem;
+}
+
+.uploadLabel {
+  display: flex;
+  flex-direction: column;
+  gap: 0.375rem;
+  font-size: 0.875rem;
+  color: var(--field-foreground);
+}
+
 .fileList {
   display: flex;
   flex-direction: column;
