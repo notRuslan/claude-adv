@@ -25,7 +25,11 @@ export class CreateUserHandler implements ICommandHandler<CreateUserCommand> {
       BCRYPT_SALT_ROUNDS,
     );
     const user = await this.prisma.user.create({
-      data: { email: command.email, passwordHash },
+      data: {
+        email: command.email,
+        passwordHash,
+        name: command.email.split('@')[0],
+      },
     });
 
     return { id: user.id, email: user.email };

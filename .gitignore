@@ -29,8 +29,16 @@ Thumbs.db
 
 # testing
 coverage/
+test-results/
+playwright-report/
+blob-report/
+
+# local file uploads (apps/api dev storage)
+apps/api/uploads/
 
 # Claude Code local skill cache
 .agents/
 .claude/skills/
 skills-lock.json
+/screenshots
+.playwright-mcp/
