@@ -16,6 +16,7 @@ interface AvatarUploadResponseBody {
   originalName: string;
   size: number;
   mimeType: string;
+  avatarUrl: string;
 }
 
 describe('Avatar upload (e2e)', () => {
@@ -74,10 +75,20 @@ describe('Avatar upload (e2e)', () => {
       expect(body.mimeType).toBe('image/png');
       expect(body.size).toBeGreaterThan(0);
       expect(body.filename).toMatch(/\.png$/);
+      expect(body.avatarUrl).toBe(`/uploads/avatars/${body.filename}`);
 
       const uploadsDir = process.env.UPLOADS_DIR as string;
       const storedPath = path.join(uploadsDir, 'avatars', body.filename);
       expect(fs.existsSync(storedPath)).toBe(true);
+
+      const profileResponse = await request(app.getHttpServer())
+        .get('/users/me')
+        .set('Authorization', `Bearer ${token}`)
+        .expect(200);
+
+      expect((profileResponse.body as { avatarUrl: string }).avatarUrl).toBe(
+        body.avatarUrl,
+      );
     });
 
     it('rejects the request when no file is attached', async () => {

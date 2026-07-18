@@ -13,6 +13,7 @@ import {
 } from '@nestjs/common';
 import { CommandBus, QueryBus } from '@nestjs/cqrs';
 import { FileInterceptor } from '@nestjs/platform-express';
+import { promises as fsPromises } from 'fs';
 import { join } from 'path';
 import { createDiskUploadOptions } from '../common/file-upload';
 import { CurrentUser } from '../auth/decorators/current-user.decorator';
@@ -20,6 +21,7 @@ import { JwtAuthGuard } from '../auth/guards/jwt-auth.guard';
 import type { AuthenticatedUser } from '../auth/guards/jwt-auth.guard';
 import { parseMaxFileSizeBytes } from '../meetings/parse-max-file-size-bytes';
 import { ChangePasswordCommand } from './commands/change-password.command';
+import { UpdateUserAvatarCommand } from './commands/update-user-avatar.command';
 import { UpdateUserNameCommand } from './commands/update-user-name.command';
 import { ChangePasswordDto } from './dto/change-password.dto';
 import { UpdateUserNameDto } from './dto/update-user-name.dto';
@@ -37,6 +39,7 @@ interface AvatarUploadResponse {
   originalName: string;
   size: number;
   mimeType: string;
+  avatarUrl: string;
 }
 
 @Controller('users')
@@ -90,11 +93,23 @@ export class UsersController {
       }),
     ),
   )
-  uploadAvatar(
+  async uploadAvatar(
+    @CurrentUser() user: AuthenticatedUser,
     @UploadedFile() file?: Express.Multer.File,
-  ): AvatarUploadResponse {
+  ): Promise<AvatarUploadResponse> {
     if (!file) {
       throw new BadRequestException('avatar file is required');
+    }
+
+    const avatarUrl = `/uploads/avatars/${file.filename}`;
+    let profile: UserProfile;
+    try {
+      profile = await this.commandBus.execute(
+        new UpdateUserAvatarCommand(user.userId, avatarUrl),
+      );
+    } catch (error) {
+      await fsPromises.unlink(file.path).catch(() => undefined);
+      throw error;
     }
 
     return {
@@ -102,6 +117,7 @@ export class UsersController {
       originalName: file.originalname,
       size: file.size,
       mimeType: file.mimetype,
+      avatarUrl: profile.avatarUrl as string,
     };
   }
 }
