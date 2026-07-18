@@ -1,0 +1,66 @@
+.page {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-height: 100%;
+  padding: 2rem 1.5rem 3rem;
+  background:
+    radial-gradient(circle at top, rgba(99, 102, 241, 0.08), transparent 60%),
+    var(--background);
+}
+
+.container {
+  display: flex;
+  flex-direction: column;
+  width: 100%;
+  max-width: 48rem;
+  margin: 0 auto;
+  gap: 2rem;
+}
+
+.backLink {
+  align-self: flex-start;
+  font-size: 0.875rem;
+  color: var(--field-foreground);
+}
+
+.header {
+  display: flex;
+  align-items: center;
+  gap: 1.25rem;
+}
+
+.avatar {
+  width: 4.5rem;
+  height: 4.5rem;
+  flex-shrink: 0;
+}
+
+.identity {
+  display: flex;
+  flex-direction: column;
+  gap: 0.25rem;
+}
+
+.name {
+  font-size: 1.5rem;
+  font-weight: 600;
+  color: var(--field-foreground);
+}
+
+.email {
+  font-size: 0.875rem;
+  color: var(--field-placeholder);
+}
+
+.editButton {
+  align-self: flex-start;
+}
+
+.loadingState {
+  display: flex;
+  flex: 1;
+  align-items: center;
+  justify-content: center;
+  min-height: 100%;
+}

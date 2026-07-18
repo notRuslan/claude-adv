@@ -2,10 +2,12 @@
 
 import { useEffect, useState } from 'react';
 import { useRouter } from 'next/navigation';
+import Link from 'next/link';
 import { Alert, Button, Card } from '@heroui/react';
 
 import { clearAccessToken, getAccessToken, getCurrentUser } from '@/lib/auth';
 import type { CurrentUser } from '@/lib/auth';
+import { formatMeetingDate } from '@/lib/format';
 import styles from './page.module.css';
 
 const API_URL = process.env.NEXT_PUBLIC_API_URL;
@@ -18,13 +20,6 @@ type Meeting = {
   organizerId: string;
   participants: { id: string; email: string }[];
 };
-
-function formatMeetingDate(isoDate: string): string {
-  return new Date(isoDate).toLocaleString('ru-RU', {
-    dateStyle: 'medium',
-    timeStyle: 'short',
-  });
-}
 
 function MeetingItem({
   meeting,
@@ -39,26 +34,30 @@ function MeetingItem({
     .join(', ');
 
   return (
-    <Card>
-      <Card.Content className="flex min-w-0 flex-col gap-1">
-        <div className="flex min-w-0 items-center justify-between gap-2">
-          <span className="min-w-0 truncate font-medium">{meeting.title}</span>
-          <span
-            className={`${styles.roleBadge} ${isOrganizer ? styles.roleBadgeOrganizer : ''}`}
-          >
-            {isOrganizer ? 'Организатор' : 'Участник'}
+    <Link className={styles.meetingCardLink} href={`/meetings/${meeting.id}`}>
+      <Card>
+        <Card.Content className="flex min-w-0 flex-col gap-1">
+          <div className="flex min-w-0 items-center justify-between gap-2">
+            <span className="min-w-0 truncate font-medium">
+              {meeting.title}
+            </span>
+            <span
+              className={`${styles.roleBadge} ${isOrganizer ? styles.roleBadgeOrganizer : ''}`}
+            >
+              {isOrganizer ? 'Организатор' : 'Участник'}
+            </span>
+          </div>
+          <span className={styles.meetingDate}>
+            {formatMeetingDate(meeting.date)}
           </span>
-        </div>
-        <span className={styles.meetingDate}>
-          {formatMeetingDate(meeting.date)}
-        </span>
-        {participantEmails ? (
-          <span className={styles.meetingParticipants}>
-            Участники: {participantEmails}
-          </span>
-        ) : null}
-      </Card.Content>
-    </Card>
+          {participantEmails ? (
+            <span className={styles.meetingParticipants}>
+              Участники: {participantEmails}
+            </span>
+          ) : null}
+        </Card.Content>
+      </Card>
+    </Link>
   );
 }
 
@@ -144,7 +143,6 @@ export default function HomePage() {
     <div className={styles.page}>
       <div className={styles.container}>
         <header className={styles.header}>
-          <span className={styles.userEmail}>{currentUser.email}</span>
           <Button onPress={onLogout} variant="secondary">
             Выйти
           </Button>

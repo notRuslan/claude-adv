@@ -9,6 +9,7 @@ import {
   FieldError,
   Form,
   Input,
+  InputGroup,
   Label,
   Link,
   TextField,
@@ -30,6 +31,7 @@ export default function RegisterPage() {
   const router = useRouter();
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [submitError, setSubmitError] = useState<string | null>(null);
+  const [isPasswordVisible, setIsPasswordVisible] = useState(false);
 
   const validateEmail = (value: string) =>
     isEmailValid(value) ? null : 'Введите корректный email';
@@ -94,22 +96,43 @@ export default function RegisterPage() {
               validate={validateEmail}
             >
               <Label>Email</Label>
-              <Input placeholder="you@example.com" variant="secondary" />
+              <Input
+                autoComplete="email"
+                placeholder="you@example.com"
+                variant="secondary"
+              />
               <FieldError />
             </TextField>
             <TextField
               isRequired
               minLength={8}
               name="password"
-              type="password"
               validate={validatePassword}
             >
               <Label>Пароль</Label>
-              <Input placeholder="Минимум 8 символов" variant="secondary" />
+              <InputGroup variant="secondary">
+                <InputGroup.Input
+                  autoComplete="new-password"
+                  placeholder="Минимум 8 символов"
+                  type={isPasswordVisible ? 'text' : 'password'}
+                />
+                <InputGroup.Suffix>
+                  <button
+                    aria-label={
+                      isPasswordVisible ? 'Скрыть пароль' : 'Показать пароль'
+                    }
+                    className={styles.passwordToggle}
+                    onClick={() => setIsPasswordVisible((visible) => !visible)}
+                    type="button"
+                  >
+                    {isPasswordVisible ? 'Скрыть' : 'Показать'}
+                  </button>
+                </InputGroup.Suffix>
+              </InputGroup>
               <FieldError />
             </TextField>
             {submitError ? (
-              <Alert status="danger">
+              <Alert aria-live="assertive" role="alert" status="danger">
                 <Alert.Indicator />
                 <Alert.Content>
                   <Alert.Description>{submitError}</Alert.Description>
@@ -118,7 +141,12 @@ export default function RegisterPage() {
             ) : null}
           </Card.Content>
           <Card.Footer className="mt-4 flex flex-col gap-3">
-            <Button className="w-full" isPending={isSubmitting} type="submit">
+            <Button
+              className="w-full"
+              isPending={isSubmitting}
+              size="lg"
+              type="submit"
+            >
               {isSubmitting ? 'Регистрация...' : 'Зарегистрироваться'}
             </Button>
             <span className={styles.footerLink}>
