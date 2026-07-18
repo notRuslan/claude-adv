@@ -10,7 +10,13 @@ import { fetchCurrentUserProfile } from '@/lib/profile';
 import type { UserProfile } from '@/lib/profile';
 import styles from './page.module.css';
 
+const API_URL = process.env.NEXT_PUBLIC_API_URL;
+
 type PageStatus = 'loading' | 'error' | 'ready';
+
+function resolveAvatarUrl(avatarUrl: string): string {
+  return /^https?:\/\//.test(avatarUrl) ? avatarUrl : `${API_URL}${avatarUrl}`;
+}
 
 export default function ProfilePage() {
   const router = useRouter();
@@ -84,7 +90,10 @@ export default function ProfilePage() {
         <header className={styles.header}>
           <Avatar className={styles.avatar}>
             {profile.avatarUrl ? (
-              <Avatar.Image alt={profile.name} src={profile.avatarUrl} />
+              <Avatar.Image
+                alt={profile.name}
+                src={resolveAvatarUrl(profile.avatarUrl)}
+              />
             ) : null}
             <Avatar.Fallback>
               {profile.name.charAt(0).toUpperCase()}
