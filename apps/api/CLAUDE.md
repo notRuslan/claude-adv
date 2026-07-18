@@ -48,13 +48,14 @@ To run a single unit test file: `npx jest src/app.controller.spec.ts`. To run a 
 
 ### Users module
 
-- `UsersModule` (`src/users/`) is the sole owner of the `User` entity: creation, lookup, and credential verification. It has no controller — it's consumed only by other backend modules, currently `AuthModule`.
-- Communication with `AuthModule` happens exclusively through `@nestjs/cqrs` (`CommandBus`/`QueryBus`); the two modules never import each other directly. Handlers are plain providers registered in `UsersModule`, discovered automatically by Nest's CQRS explorer once both `CqrsModule` (imported in `AuthModule`) and `UsersModule` (imported in `AppModule`) are part of the module graph.
+- `UsersModule` (`src/users/`) is the sole owner of the `User` entity: creation, lookup, credential verification, and the caller's own profile. It also owns `UsersController`, exposing `GET /users/me` — the module's only controller so far; it's otherwise consumed by other backend modules, currently `AuthModule`.
+- Communication with `AuthModule` happens exclusively through `@nestjs/cqrs` (`CommandBus`/`QueryBus`); the two modules never import each other directly, except that `UsersModule` imports `AuthModule` (for `JwtAuthGuard`) to protect `UsersController`'s routes — this is a one-way dependency (`UsersModule` → `AuthModule`), not a cycle, since `AuthModule` never imports `UsersModule`. Handlers are plain providers registered in `UsersModule`, discovered automatically by Nest's CQRS explorer once `CqrsModule` and `UsersModule` are part of the module graph; `UsersModule` imports `CqrsModule` directly (rather than relying on `AuthModule`'s import of it) since Nest only makes a module's providers injectable to modules that import it directly, and `AuthModule` doesn't export `CqrsModule`.
 - `CreateUserCommand { email, password }` (`src/users/commands/`) → `CreateUserHandler`: rejects an already-registered email with `ConflictException` (409), bcrypt-hashes the password, creates the `User`, and returns its public fields.
 - `FindUserByEmailQuery { email }` (`src/users/queries/`) → `FindUserByEmailHandler`: looks up a user by email.
 - `ValidateUserCredentialsQuery { email, password }` (`src/users/queries/`) → `ValidateUserCredentialsHandler`: looks up a user and bcrypt-compares the password, returning `null` on either a missing user or a wrong password (the two failure modes are indistinguishable to the caller, matching `AuthModule`'s `401` behavior).
-- All three handlers return (or accept, for the two queries) only the public shape `PublicUser { id, email }` (`src/users/types/public-user.ts`) — `passwordHash` never leaves the module.
-- Handler unit tests mock `PrismaService` directly; there is no e2e suite specific to `UsersModule` since its behavior is fully exercised through `test/auth.e2e-spec.ts`.
+- `GetUserProfileQuery { userId }` (`src/users/queries/`) → `GetUserProfileHandler`: looks up a user by id and returns `UserProfile { name, email, avatarUrl }` (`src/users/types/user-profile.ts`), throwing `NotFoundException` (404) if the id doesn't match any user. Backs `GET /users/me`, called via `UsersController` with the `userId` from `@CurrentUser()` (populated by `JwtAuthGuard`) — so a caller can only ever fetch their own profile, never an arbitrary user's.
+- The three lookup/verification handlers return (or accept, for the queries) only the public shape `PublicUser { id, email }` (`src/users/types/public-user.ts`) — `passwordHash` never leaves the module.
+- Handler unit tests mock `PrismaService` directly; there is no e2e suite specific to `UsersModule` yet since most of its behavior is exercised through `test/auth.e2e-spec.ts` — `GET /users/me` e2e coverage is a follow-up.
 
 ### Meetings module
 
