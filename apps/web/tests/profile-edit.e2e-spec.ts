@@ -91,9 +91,7 @@ test.describe('profile edit page', () => {
     await expect(page).toHaveURL('/profile');
   });
 
-  test('shows the updated name on /profile after saving', async ({
-    page,
-  }) => {
+  test('shows the updated name on /profile after saving', async ({ page }) => {
     await signIn(page, 'user-1', 'jane@example.com');
     let currentName = 'Jane Doe';
     await page.route(`${API_URL}/users/me`, async (route) => {
@@ -324,5 +322,139 @@ test.describe('profile edit page — password change form', () => {
     await page.getByRole('button', { name: 'Изменить пароль' }).click();
 
     await expect(page).toHaveURL('/login');
+  });
+});
+
+test.describe('profile edit page — avatar upload field', () => {
+  test('renders a file input for the avatar with an upload button', async ({
+    page,
+  }) => {
+    await signIn(page, 'user-1', 'jane@example.com');
+    await mockProfile(page, {
+      name: 'Jane Doe',
+      email: 'jane@example.com',
+      avatarUrl: null,
+    });
+
+    await page.goto('/profile/edit');
+
+    await expect(page.getByLabel('Файл аватара')).toBeVisible();
+    await expect(
+      page.getByRole('button', { name: 'Обновить аватар' }),
+    ).toBeVisible();
+  });
+
+  test('shows an error and disables the upload button for a disallowed file extension', async ({
+    page,
+  }) => {
+    await signIn(page, 'user-1', 'jane@example.com');
+    await mockProfile(page, {
+      name: 'Jane Doe',
+      email: 'jane@example.com',
+      avatarUrl: null,
+    });
+
+    await page.goto('/profile/edit');
+
+    await page.getByLabel('Файл аватара').setInputFiles({
+      name: 'malware.exe',
+      mimeType: 'application/octet-stream',
+      buffer: Buffer.from('not an image'),
+    });
+
+    await expect(
+      page.getByRole('alert').filter({ hasText: 'Недопустимый формат файла' }),
+    ).toBeVisible();
+    await expect(
+      page.getByRole('button', { name: 'Обновить аватар' }),
+    ).toBeDisabled();
+  });
+
+  test('shows an error and disables the upload button for a file over the size limit', async ({
+    page,
+  }) => {
+    await signIn(page, 'user-1', 'jane@example.com');
+    await mockProfile(page, {
+      name: 'Jane Doe',
+      email: 'jane@example.com',
+      avatarUrl: null,
+    });
+
+    await page.goto('/profile/edit');
+
+    await page.getByLabel('Файл аватара').setInputFiles({
+      name: 'huge-avatar.png',
+      mimeType: 'image/png',
+      buffer: Buffer.alloc(11 * 1024 * 1024, 1),
+    });
+
+    await expect(
+      page.getByRole('alert').filter({ hasText: 'слишком большой' }),
+    ).toBeVisible();
+    await expect(
+      page.getByRole('button', { name: 'Обновить аватар' }),
+    ).toBeDisabled();
+  });
+
+  test('accepts a valid avatar file and enables the upload button without an error', async ({
+    page,
+  }) => {
+    await signIn(page, 'user-1', 'jane@example.com');
+    await mockProfile(page, {
+      name: 'Jane Doe',
+      email: 'jane@example.com',
+      avatarUrl: null,
+    });
+
+    await page.goto('/profile/edit');
+
+    await page.getByLabel('Файл аватара').setInputFiles({
+      name: 'avatar.png',
+      mimeType: 'image/png',
+      buffer: Buffer.from('fake png bytes'),
+    });
+
+    await expect(page.getByRole('alert').filter({ hasText: /\S/ })).toHaveCount(
+      0,
+    );
+    await expect(
+      page.getByRole('button', { name: 'Обновить аватар' }),
+    ).toBeEnabled();
+  });
+
+  test('clears a previous error once a valid file is selected', async ({
+    page,
+  }) => {
+    await signIn(page, 'user-1', 'jane@example.com');
+    await mockProfile(page, {
+      name: 'Jane Doe',
+      email: 'jane@example.com',
+      avatarUrl: null,
+    });
+
+    await page.goto('/profile/edit');
+
+    const avatarInput = page.getByLabel('Файл аватара');
+    await avatarInput.setInputFiles({
+      name: 'malware.exe',
+      mimeType: 'application/octet-stream',
+      buffer: Buffer.from('not an image'),
+    });
+    await expect(
+      page.getByRole('alert').filter({ hasText: 'Недопустимый формат файла' }),
+    ).toBeVisible();
+
+    await avatarInput.setInputFiles({
+      name: 'avatar.png',
+      mimeType: 'image/png',
+      buffer: Buffer.from('fake png bytes'),
+    });
+
+    await expect(page.getByRole('alert').filter({ hasText: /\S/ })).toHaveCount(
+      0,
+    );
+    await expect(
+      page.getByRole('button', { name: 'Обновить аватар' }),
+    ).toBeEnabled();
   });
 });

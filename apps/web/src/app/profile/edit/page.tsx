@@ -20,9 +20,27 @@ import {
   fetchCurrentUserProfile,
   updateCurrentUserName,
 } from '@/lib/profile';
+import { formatFileSize } from '@/lib/format';
 import styles from './page.module.css';
 
 type PageStatus = 'loading' | 'error' | 'ready';
+
+// Must stay in sync with apps/api/src/users/users.controller.ts
+// (ALLOWED_AVATAR_EXTENSIONS / MAX_FILE_SIZE_BYTES) — no shared config exists
+// between the two apps yet.
+const ALLOWED_AVATAR_EXTENSIONS = ['.jpg', '.jpeg', '.png', '.webp', '.gif'];
+const MAX_AVATAR_SIZE_BYTES = 10 * 1024 * 1024;
+
+function validateAvatarFile(file: File): string | null {
+  const extension = file.name.slice(file.name.lastIndexOf('.')).toLowerCase();
+  if (!ALLOWED_AVATAR_EXTENSIONS.includes(extension)) {
+    return `Недопустимый формат файла. Разрешены: JPG, JPEG, PNG, WEBP, GIF.`;
+  }
+  if (file.size > MAX_AVATAR_SIZE_BYTES) {
+    return `Файл слишком большой. Максимальный размер — ${formatFileSize(MAX_AVATAR_SIZE_BYTES)}.`;
+  }
+  return null;
+}
 
 export default function ProfileEditPage() {
   const router = useRouter();
@@ -35,6 +53,8 @@ export default function ProfileEditPage() {
   const [passwordError, setPasswordError] = useState<string | null>(null);
   const [passwordSuccess, setPasswordSuccess] = useState(false);
   const [passwordFormKey, setPasswordFormKey] = useState(0);
+  const [avatarFile, setAvatarFile] = useState<File | null>(null);
+  const [avatarError, setAvatarError] = useState<string | null>(null);
 
   useEffect(() => {
     const token = getAccessToken();
@@ -80,6 +100,25 @@ export default function ProfileEditPage() {
 
   const validateConfirmPassword = (value: string) =>
     value === newPassword ? null : 'Пароли не совпадают';
+
+  const onAvatarFileChange = (event: React.ChangeEvent<HTMLInputElement>) => {
+    const file = event.target.files?.[0] ?? null;
+    if (!file) {
+      setAvatarFile(null);
+      setAvatarError(null);
+      return;
+    }
+
+    const error = validateAvatarFile(file);
+    if (error) {
+      setAvatarFile(null);
+      setAvatarError(error);
+      return;
+    }
+
+    setAvatarFile(file);
+    setAvatarError(null);
+  };
 
   const onPasswordSubmit = async (event: React.FormEvent<HTMLFormElement>) => {
     event.preventDefault();
@@ -310,6 +349,37 @@ export default function ProfileEditPage() {
               </Button>
             </Card.Footer>
           </Form>
+        </Card>
+
+        <Card className={styles.card}>
+          <Card.Header>
+            <Card.Title>Аватар</Card.Title>
+          </Card.Header>
+          <Card.Content className="flex flex-col gap-4">
+            <div className={styles.uploadRow}>
+              <label className={styles.uploadLabel} htmlFor="avatar-file-input">
+                Файл аватара
+                <input
+                  id="avatar-file-input"
+                  accept={ALLOWED_AVATAR_EXTENSIONS.join(',')}
+                  className={`${styles.uploadInput} border border-field-border bg-field text-field-foreground rounded-field`}
+                  onChange={onAvatarFileChange}
+                  type="file"
+                />
+              </label>
+              <Button isDisabled={!avatarFile || !!avatarError} size="lg">
+                Обновить аватар
+              </Button>
+            </div>
+            {avatarError ? (
+              <Alert aria-live="assertive" role="alert" status="danger">
+                <Alert.Indicator />
+                <Alert.Content>
+                  <Alert.Description>{avatarError}</Alert.Description>
+                </Alert.Content>
+              </Alert>
+            ) : null}
+          </Card.Content>
         </Card>
       </div>
     </div>
