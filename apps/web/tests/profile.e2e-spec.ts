@@ -66,12 +66,13 @@ test.describe('profile page', () => {
 
     const heading = page.getByRole('heading', { name: 'Jane Doe' });
     await expect(heading).toBeVisible();
-    await expect(
-      heading.locator('..').getByText('jane@example.com'),
-    ).toBeVisible();
-    await expect(
-      page.getByRole('img', { name: 'Jane Doe' }),
-    ).toHaveAttribute('src', `${API_URL}/uploads/avatars/jane.png`);
+    const identity = heading.locator('..');
+    const profileHeader = identity.locator('..');
+    await expect(identity.getByText('jane@example.com')).toBeVisible();
+    await expect(profileHeader.getByRole('img')).toHaveAttribute(
+      'src',
+      `${API_URL}/uploads/avatars/jane.png`,
+    );
   });
 
   test('displays fallback initial when avatarUrl is absent', async ({

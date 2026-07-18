@@ -85,6 +85,12 @@ async function signIn(page: Page, userId: string, email: string) {
   await page.addInitScript((value) => {
     window.localStorage.setItem('accessToken', value);
   }, token);
+  await page.route(`${API_URL}/users/me`, async (route) => {
+    await route.fulfill({
+      status: 200,
+      json: { name: email, email, avatarUrl: null },
+    });
+  });
 }
 
 test.describe('meeting details page - file upload', () => {
