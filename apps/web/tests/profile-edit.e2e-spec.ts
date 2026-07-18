@@ -457,4 +457,116 @@ test.describe('profile edit page — avatar upload field', () => {
       page.getByRole('button', { name: 'Обновить аватар' }),
     ).toBeEnabled();
   });
+
+  test('uploads the selected file to POST /users/me/avatar and shows a success message', async ({
+    page,
+  }) => {
+    await signIn(page, 'user-1', 'jane@example.com');
+    await mockProfile(page, {
+      name: 'Jane Doe',
+      email: 'jane@example.com',
+      avatarUrl: null,
+    });
+
+    let uploadedFieldName: string | undefined;
+    let uploadedFileName: string | undefined;
+    let authHeader: string | undefined;
+    await page.route(`${API_URL}/users/me/avatar`, async (route) => {
+      const request = route.request();
+      authHeader = request.headers()['authorization'];
+      const body = request.postData() ?? '';
+      const fieldMatch = body.match(/name="([^"]+)"; filename="([^"]+)"/);
+      uploadedFieldName = fieldMatch?.[1];
+      uploadedFileName = fieldMatch?.[2];
+      await route.fulfill({
+        status: 201,
+        json: {
+          filename: 'stored-avatar.png',
+          originalName: 'avatar.png',
+          size: 14,
+          mimeType: 'image/png',
+          avatarUrl: '/uploads/avatars/stored-avatar.png',
+        },
+      });
+    });
+
+    await page.goto('/profile/edit');
+
+    await page.getByLabel('Файл аватара').setInputFiles({
+      name: 'avatar.png',
+      mimeType: 'image/png',
+      buffer: Buffer.from('fake png bytes'),
+    });
+    await page.getByRole('button', { name: 'Обновить аватар' }).click();
+
+    await expect(page.getByText('Аватар обновлён')).toBeVisible();
+    expect(uploadedFieldName).toBe('avatar');
+    expect(uploadedFileName).toBe('avatar.png');
+    expect(authHeader).toBe(
+      'Bearer ' +
+        buildFakeAccessToken({
+          sub: 'user-1',
+          email: 'jane@example.com',
+        }),
+    );
+    await expect(
+      page.getByRole('button', { name: 'Обновить аватар' }),
+    ).toBeDisabled();
+  });
+
+  test('shows the backend error message when the avatar upload is rejected', async ({
+    page,
+  }) => {
+    await signIn(page, 'user-1', 'jane@example.com');
+    await mockProfile(page, {
+      name: 'Jane Doe',
+      email: 'jane@example.com',
+      avatarUrl: null,
+    });
+    await page.route(`${API_URL}/users/me/avatar`, async (route) => {
+      await route.fulfill({
+        status: 400,
+        json: { message: 'Unsupported file type' },
+      });
+    });
+
+    await page.goto('/profile/edit');
+
+    await page.getByLabel('Файл аватара').setInputFiles({
+      name: 'avatar.png',
+      mimeType: 'image/png',
+      buffer: Buffer.from('fake png bytes'),
+    });
+    await page.getByRole('button', { name: 'Обновить аватар' }).click();
+
+    await expect(
+      page.getByRole('alert').filter({ hasText: 'Unsupported file type' }),
+    ).toBeVisible();
+    await expect(page).toHaveURL('/profile/edit');
+  });
+
+  test('redirects to /login when the avatar upload returns 401', async ({
+    page,
+  }) => {
+    await signIn(page, 'user-1', 'jane@example.com');
+    await mockProfile(page, {
+      name: 'Jane Doe',
+      email: 'jane@example.com',
+      avatarUrl: null,
+    });
+    await page.route(`${API_URL}/users/me/avatar`, async (route) => {
+      await route.fulfill({ status: 401, json: { message: 'Unauthorized' } });
+    });
+
+    await page.goto('/profile/edit');
+
+    await page.getByLabel('Файл аватара').setInputFiles({
+      name: 'avatar.png',
+      mimeType: 'image/png',
+      buffer: Buffer.from('fake png bytes'),
+    });
+    await page.getByRole('button', { name: 'Обновить аватар' }).click();
+
+    await expect(page).toHaveURL('/login');
+  });
 });

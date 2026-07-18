@@ -26,6 +26,20 @@ export function updateCurrentUserName(
   });
 }
 
+export function uploadCurrentUserAvatar(
+  token: string,
+  file: File,
+): Promise<Response> {
+  const formData = new FormData();
+  formData.append('avatar', file);
+
+  return fetch(`${API_URL}/users/me/avatar`, {
+    method: 'POST',
+    headers: { Authorization: `Bearer ${token}` },
+    body: formData,
+  });
+}
+
 export function changeCurrentUserPassword(
   token: string,
   currentPassword: string,

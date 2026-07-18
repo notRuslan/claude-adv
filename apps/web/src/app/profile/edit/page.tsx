@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import Link from 'next/link';
 import {
@@ -19,6 +19,7 @@ import {
   changeCurrentUserPassword,
   fetchCurrentUserProfile,
   updateCurrentUserName,
+  uploadCurrentUserAvatar,
 } from '@/lib/profile';
 import { formatFileSize } from '@/lib/format';
 import styles from './page.module.css';
@@ -60,6 +61,9 @@ export default function ProfileEditPage() {
   const [passwordFormKey, setPasswordFormKey] = useState(0);
   const [avatarFile, setAvatarFile] = useState<File | null>(null);
   const [avatarError, setAvatarError] = useState<string | null>(null);
+  const [isAvatarUploading, setIsAvatarUploading] = useState(false);
+  const [avatarUploadSuccess, setAvatarUploadSuccess] = useState(false);
+  const avatarInputRef = useRef<HTMLInputElement>(null);
 
   useEffect(() => {
     const token = getAccessToken();
@@ -107,6 +111,7 @@ export default function ProfileEditPage() {
     value === newPassword ? null : 'Пароли не совпадают';
 
   const onAvatarFileChange = (event: React.ChangeEvent<HTMLInputElement>) => {
+    setAvatarUploadSuccess(false);
     const file = event.target.files?.[0] ?? null;
     if (!file) {
       setAvatarFile(null);
@@ -124,6 +129,54 @@ export default function ProfileEditPage() {
 
     setAvatarFile(file);
     setAvatarError(null);
+  };
+
+  const onAvatarUpload = async () => {
+    if (!avatarFile) {
+      return;
+    }
+
+    const token = getAccessToken();
+    if (!token) {
+      router.replace('/login');
+      return;
+    }
+
+    setIsAvatarUploading(true);
+    setAvatarError(null);
+    setAvatarUploadSuccess(false);
+
+    try {
+      const response = await uploadCurrentUserAvatar(token, avatarFile);
+
+      if (response.status === 401) {
+        clearAccessToken();
+        router.replace('/login');
+        return;
+      }
+
+      if (!response.ok) {
+        const body: { message?: string } = await response
+          .json()
+          .catch(() => ({}));
+        setAvatarError(
+          body.message ?? 'Не удалось загрузить аватар. Попробуйте снова.',
+        );
+        return;
+      }
+
+      setAvatarFile(null);
+      if (avatarInputRef.current) {
+        avatarInputRef.current.value = '';
+      }
+      setAvatarUploadSuccess(true);
+    } catch {
+      setAvatarError(
+        'Не удалось связаться с сервером. Проверьте соединение и попробуйте снова.',
+      );
+    } finally {
+      setIsAvatarUploading(false);
+    }
   };
 
   const onPasswordSubmit = async (event: React.FormEvent<HTMLFormElement>) => {
@@ -370,11 +423,17 @@ export default function ProfileEditPage() {
                   accept={ALLOWED_AVATAR_EXTENSIONS.join(',')}
                   className={`${styles.uploadInput} border border-field-border bg-field text-field-foreground rounded-field`}
                   onChange={onAvatarFileChange}
+                  ref={avatarInputRef}
                   type="file"
                 />
               </label>
-              <Button isDisabled={!avatarFile || !!avatarError} size="lg">
-                Обновить аватар
+              <Button
+                isDisabled={!avatarFile || !!avatarError}
+                isPending={isAvatarUploading}
+                onPress={onAvatarUpload}
+                size="lg"
+              >
+                {isAvatarUploading ? 'Загрузка...' : 'Обновить аватар'}
               </Button>
             </div>
             {avatarError ? (
@@ -382,6 +441,14 @@ export default function ProfileEditPage() {
                 <Alert.Indicator />
                 <Alert.Content>
                   <Alert.Description>{avatarError}</Alert.Description>
+                </Alert.Content>
+              </Alert>
+            ) : null}
+            {avatarUploadSuccess ? (
+              <Alert aria-live="polite" role="alert" status="success">
+                <Alert.Indicator />
+                <Alert.Content>
+                  <Alert.Description>Аватар обновлён</Alert.Description>
                 </Alert.Content>
               </Alert>
             ) : null}
