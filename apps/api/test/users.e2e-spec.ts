@@ -57,6 +57,15 @@ describe('Users (e2e)', () => {
       .set('Authorization', `Bearer ${token}`)
       .send(body);
 
+  const patchPassword = (token: string, body: Record<string, unknown>) =>
+    request(app.getHttpServer())
+      .patch('/users/me/password')
+      .set('Authorization', `Bearer ${token}`)
+      .send(body);
+
+  const login = (email: string, password: string) =>
+    request(app.getHttpServer()).post('/auth/login').send({ email, password });
+
   describe('GET /users/me', () => {
     it('returns the profile of the authenticated user', async () => {
       const token = await register(EMAIL);
@@ -126,6 +135,45 @@ describe('Users (e2e)', () => {
       await request(app.getHttpServer())
         .patch('/users/me')
         .send({ name: 'New Name' })
+        .expect(401);
+    });
+  });
+
+  describe('PATCH /users/me/password', () => {
+    it('changes the password so the new one works for login and the old one does not', async () => {
+      const token = await register(EMAIL);
+
+      await patchPassword(token, {
+        currentPassword: PASSWORD,
+        newPassword: 'newPassword123',
+      }).expect(204);
+
+      await login(EMAIL, 'newPassword123').expect(200);
+      await login(EMAIL, PASSWORD).expect(401);
+    });
+
+    it('returns 401 when the current password is incorrect', async () => {
+      const token = await register(EMAIL);
+
+      await patchPassword(token, {
+        currentPassword: 'wrongPassword',
+        newPassword: 'newPassword123',
+      }).expect(401);
+    });
+
+    it('returns 400 when the new password is too short', async () => {
+      const token = await register(EMAIL);
+
+      await patchPassword(token, {
+        currentPassword: PASSWORD,
+        newPassword: 'short',
+      }).expect(400);
+    });
+
+    it('returns 401 without a token', async () => {
+      await request(app.getHttpServer())
+        .patch('/users/me/password')
+        .send({ currentPassword: PASSWORD, newPassword: 'newPassword123' })
         .expect(401);
     });
   });
