@@ -35,7 +35,11 @@ describe('CreateUserHandler', () => {
 
     expect(bcrypt.hash).toHaveBeenCalledWith('password123', 10);
     expect(prisma.user.create).toHaveBeenCalledWith({
-      data: { email: 'test@example.com', passwordHash: 'hashed-password' },
+      data: {
+        email: 'test@example.com',
+        passwordHash: 'hashed-password',
+        name: 'test',
+      },
     });
     expect(result).toEqual({ id: 'user-1', email: 'test@example.com' });
   });
