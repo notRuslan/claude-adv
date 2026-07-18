@@ -2,6 +2,11 @@ import { test, expect, type Page } from '@playwright/test';
 
 const API_URL = 'http://localhost:3001';
 
+const ONE_PIXEL_PNG = Buffer.from(
+  'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII=',
+  'base64',
+);
+
 function buildFakeAccessToken(payload: { sub: string; email: string }) {
   const header = Buffer.from(
     JSON.stringify({ alg: 'none', typ: 'JWT' }),
@@ -568,5 +573,66 @@ test.describe('profile edit page — avatar upload field', () => {
     await page.getByRole('button', { name: 'Обновить аватар' }).click();
 
     await expect(page).toHaveURL('/login');
+  });
+
+  test('shows the updated avatar on /profile after uploading', async ({
+    page,
+  }) => {
+    await signIn(page, 'user-1', 'jane@example.com');
+    let currentAvatarUrl: string | null = null;
+    const newAvatarUrl = '/uploads/avatars/new-avatar.png';
+
+    await page.route(`${API_URL}/users/me`, async (route) => {
+      if (route.request().method() === 'GET') {
+        await route.fulfill({
+          status: 200,
+          json: {
+            name: 'Jane Doe',
+            email: 'jane@example.com',
+            avatarUrl: currentAvatarUrl,
+          },
+        });
+        return;
+      }
+      await route.fallback();
+    });
+    await page.route(`${API_URL}/users/me/avatar`, async (route) => {
+      currentAvatarUrl = newAvatarUrl;
+      await route.fulfill({
+        status: 201,
+        json: {
+          filename: 'new-avatar.png',
+          originalName: 'avatar.png',
+          size: 14,
+          mimeType: 'image/png',
+          avatarUrl: newAvatarUrl,
+        },
+      });
+    });
+    await page.route(`${API_URL}${newAvatarUrl}`, async (route) => {
+      await route.fulfill({
+        status: 200,
+        contentType: 'image/png',
+        body: ONE_PIXEL_PNG,
+      });
+    });
+
+    await page.goto('/profile/edit');
+
+    await page.getByLabel('Файл аватара').setInputFiles({
+      name: 'avatar.png',
+      mimeType: 'image/png',
+      buffer: Buffer.from('fake png bytes'),
+    });
+    await page.getByRole('button', { name: 'Обновить аватар' }).click();
+    await expect(page.getByText('Аватар обновлён')).toBeVisible();
+
+    await page.getByRole('link', { name: '← Назад' }).click();
+
+    await expect(page).toHaveURL('/profile');
+    await expect(page.getByRole('img', { name: 'Jane Doe' })).toHaveAttribute(
+      'src',
+      `${API_URL}${newAvatarUrl}`,
+    );
   });
 });
