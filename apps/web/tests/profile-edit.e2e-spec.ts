@@ -189,4 +189,95 @@ test.describe('profile edit page — password change form', () => {
     await expect(page).toHaveURL('/profile/edit');
     expect(passwordRequestCount).toBe(0);
   });
+
+  test('shows a success message after changing the password', async ({
+    page,
+  }) => {
+    await signIn(page, 'user-1', 'jane@example.com');
+    await mockProfile(page, {
+      name: 'Jane Doe',
+      email: 'jane@example.com',
+      avatarUrl: null,
+    });
+    await page.route(`${API_URL}/users/me/password`, async (route) => {
+      await route.fulfill({ status: 204 });
+    });
+
+    await page.goto('/profile/edit');
+
+    await page.getByLabel('Текущий пароль').fill('old-password');
+    await page.getByLabel('Новый пароль').fill('new-password-1');
+    await page.getByLabel('Подтверждение пароля').fill('new-password-1');
+    await page.getByRole('button', { name: 'Изменить пароль' }).click();
+
+    await expect(
+      page.getByRole('alert').filter({ hasText: 'Пароль изменён' }),
+    ).toBeVisible();
+    await expect(page).toHaveURL('/profile/edit');
+    await expect(page.getByLabel('Текущий пароль')).toHaveValue('');
+    await expect(page.getByLabel('Новый пароль')).toHaveValue('');
+  });
+
+  test('shows an error when the current password is incorrect', async ({
+    page,
+  }) => {
+    await signIn(page, 'user-1', 'jane@example.com');
+    await mockProfile(page, {
+      name: 'Jane Doe',
+      email: 'jane@example.com',
+      avatarUrl: null,
+    });
+    await page.route(`${API_URL}/users/me/password`, async (route) => {
+      await route.fulfill({
+        status: 401,
+        json: {
+          statusCode: 401,
+          message: 'Current password is incorrect',
+        },
+      });
+    });
+
+    await page.goto('/profile/edit');
+
+    await page.getByLabel('Текущий пароль').fill('wrong-password');
+    await page.getByLabel('Новый пароль').fill('new-password-1');
+    await page.getByLabel('Подтверждение пароля').fill('new-password-1');
+    await page.getByRole('button', { name: 'Изменить пароль' }).click();
+
+    await expect(
+      page
+        .getByRole('alert')
+        .filter({ hasText: 'Current password is incorrect' }),
+    ).toBeVisible();
+    await expect(page).toHaveURL('/profile/edit');
+  });
+
+  test('redirects to /login when the session token is invalid or expired', async ({
+    page,
+  }) => {
+    await signIn(page, 'user-1', 'jane@example.com');
+    await mockProfile(page, {
+      name: 'Jane Doe',
+      email: 'jane@example.com',
+      avatarUrl: null,
+    });
+    await page.route(`${API_URL}/users/me/password`, async (route) => {
+      await route.fulfill({
+        status: 401,
+        json: {
+          statusCode: 401,
+          message: 'Invalid or expired token',
+        },
+      });
+    });
+
+    await page.goto('/profile/edit');
+
+    await page.getByLabel('Текущий пароль').fill('old-password');
+    await page.getByLabel('Новый пароль').fill('new-password-1');
+    await page.getByLabel('Подтверждение пароля').fill('new-password-1');
+    await page.getByRole('button', { name: 'Изменить пароль' }).click();
+
+    await expect(page).toHaveURL('/login');
+  });
 });

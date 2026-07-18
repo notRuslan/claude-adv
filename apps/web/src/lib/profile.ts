@@ -25,3 +25,18 @@ export function updateCurrentUserName(
     body: JSON.stringify({ name }),
   });
 }
+
+export function changeCurrentUserPassword(
+  token: string,
+  currentPassword: string,
+  newPassword: string,
+): Promise<Response> {
+  return fetch(`${API_URL}/users/me/password`, {
+    method: 'PATCH',
+    headers: {
+      'Content-Type': 'application/json',
+      Authorization: `Bearer ${token}`,
+    },
+    body: JSON.stringify({ currentPassword, newPassword }),
+  });
+}

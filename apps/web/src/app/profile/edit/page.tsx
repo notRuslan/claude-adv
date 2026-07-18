@@ -15,7 +15,11 @@ import {
 } from '@heroui/react';
 
 import { clearAccessToken, getAccessToken } from '@/lib/auth';
-import { fetchCurrentUserProfile, updateCurrentUserName } from '@/lib/profile';
+import {
+  changeCurrentUserPassword,
+  fetchCurrentUserProfile,
+  updateCurrentUserName,
+} from '@/lib/profile';
 import styles from './page.module.css';
 
 type PageStatus = 'loading' | 'error' | 'ready';
@@ -27,6 +31,10 @@ export default function ProfileEditPage() {
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [submitError, setSubmitError] = useState<string | null>(null);
   const [newPassword, setNewPassword] = useState('');
+  const [isPasswordSubmitting, setIsPasswordSubmitting] = useState(false);
+  const [passwordError, setPasswordError] = useState<string | null>(null);
+  const [passwordSuccess, setPasswordSuccess] = useState(false);
+  const [passwordFormKey, setPasswordFormKey] = useState(0);
 
   useEffect(() => {
     const token = getAccessToken();
@@ -73,8 +81,63 @@ export default function ProfileEditPage() {
   const validateConfirmPassword = (value: string) =>
     value === newPassword ? null : 'Пароли не совпадают';
 
-  const onPasswordSubmit = (event: React.FormEvent<HTMLFormElement>) => {
+  const onPasswordSubmit = async (event: React.FormEvent<HTMLFormElement>) => {
     event.preventDefault();
+    setPasswordError(null);
+    setPasswordSuccess(false);
+
+    const token = getAccessToken();
+    if (!token) {
+      router.replace('/login');
+      return;
+    }
+
+    const formData = new FormData(event.currentTarget);
+    const currentPassword = String(formData.get('currentPassword') ?? '');
+    const newPasswordValue = String(formData.get('newPassword') ?? '');
+
+    setIsPasswordSubmitting(true);
+    try {
+      const response = await changeCurrentUserPassword(
+        token,
+        currentPassword,
+        newPasswordValue,
+      );
+
+      if (response.status === 401) {
+        const body: { message?: string } = await response
+          .json()
+          .catch(() => ({}));
+        if (body.message === 'Current password is incorrect') {
+          setPasswordError(body.message);
+          return;
+        }
+        clearAccessToken();
+        router.replace('/login');
+        return;
+      }
+
+      if (!response.ok) {
+        const body: { message?: string } = await response
+          .json()
+          .catch(() => ({}));
+        setPasswordError(
+          body.message ??
+            'Не удалось сменить пароль. Проверьте данные и попробуйте снова.',
+        );
+        return;
+      }
+
+      setPasswordSuccess(true);
+      setNewPassword('');
+      setPasswordFormKey((key) => key + 1);
+    } catch {
+      setPasswordError(
+        'Не удалось связаться с сервером. Проверьте соединение и попробуйте снова.',
+      );
+    } finally {
+      setIsPasswordSubmitting(false);
+    }
   };
 
   const onSubmit = async (event: React.FormEvent<HTMLFormElement>) => {
@@ -189,7 +252,7 @@ export default function ProfileEditPage() {
           <Card.Header>
             <Card.Title>Смена пароля</Card.Title>
           </Card.Header>
-          <Form onSubmit={onPasswordSubmit}>
+          <Form key={passwordFormKey} onSubmit={onPasswordSubmit}>
             <Card.Content className="flex flex-col gap-4">
               <TextField
                 isRequired
@@ -224,10 +287,26 @@ export default function ProfileEditPage() {
                 <Input autoComplete="new-password" variant="secondary" />
                 <FieldError />
               </TextField>
+              {passwordError ? (
+                <Alert aria-live="assertive" role="alert" status="danger">
+                  <Alert.Indicator />
+                  <Alert.Content>
+                    <Alert.Description>{passwordError}</Alert.Description>
+                  </Alert.Content>
+                </Alert>
+              ) : null}
+              {passwordSuccess ? (
+                <Alert aria-live="polite" role="alert" status="success">
+                  <Alert.Indicator />
+                  <Alert.Content>
+                    <Alert.Description>Пароль изменён</Alert.Description>
+                  </Alert.Content>
+                </Alert>
+              ) : null}
             </Card.Content>
             <Card.Footer className="mt-4">
-              <Button size="lg" type="submit">
-                Изменить пароль
+              <Button isPending={isPasswordSubmitting} size="lg" type="submit">
+                {isPasswordSubmitting ? 'Изменение...' : 'Изменить пароль'}
               </Button>
             </Card.Footer>
           </Form>
