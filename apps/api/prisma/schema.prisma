@@ -12,8 +12,9 @@ model User {
   passwordHash String
   createdAt    DateTime @default(now())
 
-  organizedMeetings     Meeting[] @relation("OrganizedMeetings")
-  participatingMeetings Meeting[] @relation("MeetingParticipants")
+  organizedMeetings     Meeting[]     @relation("OrganizedMeetings")
+  participatingMeetings Meeting[]     @relation("MeetingParticipants")
+  uploadedFiles         MeetingFile[] @relation("UploadedFiles")
 
   @@map("user")
 }
@@ -27,5 +28,25 @@ model Meeting {
   participants User[]  @relation("MeetingParticipants")
   createdAt   DateTime @default(now())
 
+  files MeetingFile[]
+
   @@map("meeting")
+}
+
+model MeetingFile {
+  id           String   @id @default(uuid())
+  originalName String
+  storedName   String
+  size         Int
+  mimeType     String
+  uploadedAt   DateTime @default(now())
+
+  meetingId String
+  meeting   Meeting @relation(fields: [meetingId], references: [id], onDelete: Cascade)
+
+  uploadedById String
+  uploadedBy   User   @relation("UploadedFiles", fields: [uploadedById], references: [id])
+
+  @@index([meetingId])
+  @@map("meeting_file")
 }

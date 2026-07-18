@@ -7,6 +7,13 @@ import {
 import { PrismaService } from '../prisma/prisma.service';
 import { CreateMeetingDto } from './dto/create-meeting.dto';
 
+interface UploadedFileMetadata {
+  originalName: string;
+  storedName: string;
+  size: number;
+  mimeType: string;
+}
+
 const meetingInclude = {
   participants: { select: { id: true, email: true } },
 } as const;
@@ -74,5 +81,34 @@ export class MeetingsService {
     }
 
     return meeting;
+  }
+
+  async assertOrganizer(id: string, userId: string) {
+    const meeting = await this.prisma.meeting.findUnique({ where: { id } });
+
+    if (!meeting) {
+      throw new NotFoundException('Meeting not found');
+    }
+
+    if (meeting.organizerId !== userId) {
+      throw new ForbiddenException(
+        'Only the organizer can upload files to this meeting',
+      );
+    }
+
+    return meeting;
+  }
+
+  addFile(meetingId: string, uploadedById: string, file: UploadedFileMetadata) {
+    return this.prisma.meetingFile.create({
+      data: {
+        meetingId,
+        uploadedById,
+        originalName: file.originalName,
+        storedName: file.storedName,
+        size: file.size,
+        mimeType: file.mimeType,
+      },
+    });
   }
 }
