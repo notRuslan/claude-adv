@@ -32,7 +32,12 @@ const ALLOWED_AVATAR_EXTENSIONS = ['.jpg', '.jpeg', '.png', '.webp', '.gif'];
 const MAX_AVATAR_SIZE_BYTES = 10 * 1024 * 1024;
 
 function validateAvatarFile(file: File): string | null {
-  const extension = file.name.slice(file.name.lastIndexOf('.')).toLowerCase();
+  // A leading-dot-only name (e.g. ".png") has no basename before the dot,
+  // matching Node's path.extname() — the backend counterpart — which
+  // returns '' for it rather than treating it as an extension.
+  const lastDotIndex = file.name.lastIndexOf('.');
+  const extension =
+    lastDotIndex > 0 ? file.name.slice(lastDotIndex).toLowerCase() : '';
   if (!ALLOWED_AVATAR_EXTENSIONS.includes(extension)) {
     return `Недопустимый формат файла. Разрешены: JPG, JPEG, PNG, WEBP, GIF.`;
   }
@@ -113,6 +118,7 @@ export default function ProfileEditPage() {
     if (error) {
       setAvatarFile(null);
       setAvatarError(error);
+      event.target.value = '';
       return;
     }
 

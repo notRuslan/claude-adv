@@ -49,6 +49,11 @@
   font-size: 0.875rem;
 }
 
+.uploadInput:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
 .loadingState {
   display: flex;
   flex: 1;
