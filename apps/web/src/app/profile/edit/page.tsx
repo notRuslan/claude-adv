@@ -26,6 +26,7 @@ export default function ProfileEditPage() {
   const [name, setName] = useState('');
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [submitError, setSubmitError] = useState<string | null>(null);
+  const [newPassword, setNewPassword] = useState('');
 
   useEffect(() => {
     const token = getAccessToken();
@@ -62,6 +63,19 @@ export default function ProfileEditPage() {
 
   const validateName = (value: string) =>
     value.trim().length > 0 ? null : 'Введите имя';
+
+  const validateCurrentPassword = (value: string) =>
+    value.length > 0 ? null : 'Введите текущий пароль';
+
+  const validateNewPassword = (value: string) =>
+    value.length >= 8 ? null : 'Пароль должен содержать не менее 8 символов';
+
+  const validateConfirmPassword = (value: string) =>
+    value === newPassword ? null : 'Пароли не совпадают';
+
+  const onPasswordSubmit = (event: React.FormEvent<HTMLFormElement>) => {
+    event.preventDefault();
+  };
 
   const onSubmit = async (event: React.FormEvent<HTMLFormElement>) => {
     event.preventDefault();
@@ -166,6 +180,54 @@ export default function ProfileEditPage() {
             <Card.Footer className="mt-4">
               <Button isPending={isSubmitting} size="lg" type="submit">
                 {isSubmitting ? 'Сохранение...' : 'Сохранить'}
+              </Button>
+            </Card.Footer>
+          </Form>
+        </Card>
+
+        <Card className={styles.card}>
+          <Card.Header>
+            <Card.Title>Смена пароля</Card.Title>
+          </Card.Header>
+          <Form onSubmit={onPasswordSubmit}>
+            <Card.Content className="flex flex-col gap-4">
+              <TextField
+                isRequired
+                name="currentPassword"
+                type="password"
+                validate={validateCurrentPassword}
+              >
+                <Label>Текущий пароль</Label>
+                <Input autoComplete="current-password" variant="secondary" />
+                <FieldError />
+              </TextField>
+              <TextField
+                isRequired
+                minLength={8}
+                name="newPassword"
+                onChange={setNewPassword}
+                type="password"
+                validate={validateNewPassword}
+                value={newPassword}
+              >
+                <Label>Новый пароль</Label>
+                <Input autoComplete="new-password" variant="secondary" />
+                <FieldError />
+              </TextField>
+              <TextField
+                isRequired
+                name="confirmPassword"
+                type="password"
+                validate={validateConfirmPassword}
+              >
+                <Label>Подтверждение пароля</Label>
+                <Input autoComplete="new-password" variant="secondary" />
+                <FieldError />
+              </TextField>
+            </Card.Content>
+            <Card.Footer className="mt-4">
+              <Button size="lg" type="submit">
+                Изменить пароль
               </Button>
             </Card.Footer>
           </Form>

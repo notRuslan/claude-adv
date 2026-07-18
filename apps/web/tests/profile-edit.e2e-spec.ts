@@ -140,3 +140,53 @@ test.describe('profile edit page', () => {
     await expect(page).toHaveURL('/profile/edit');
   });
 });
+
+test.describe('profile edit page — password change form', () => {
+  test('renders current, new and confirmation password fields', async ({
+    page,
+  }) => {
+    await signIn(page, 'user-1', 'jane@example.com');
+    await mockProfile(page, {
+      name: 'Jane Doe',
+      email: 'jane@example.com',
+      avatarUrl: null,
+    });
+
+    await page.goto('/profile/edit');
+
+    await expect(page.getByLabel('Текущий пароль')).toBeVisible();
+    await expect(page.getByLabel('Новый пароль')).toBeVisible();
+    await expect(page.getByLabel('Подтверждение пароля')).toBeVisible();
+    await expect(
+      page.getByRole('button', { name: 'Изменить пароль' }),
+    ).toBeVisible();
+  });
+
+  test('blocks submission and shows an error when the new password and confirmation do not match', async ({
+    page,
+  }) => {
+    await signIn(page, 'user-1', 'jane@example.com');
+    await mockProfile(page, {
+      name: 'Jane Doe',
+      email: 'jane@example.com',
+      avatarUrl: null,
+    });
+
+    let passwordRequestCount = 0;
+    await page.route(`${API_URL}/users/me/password`, async (route) => {
+      passwordRequestCount += 1;
+      await route.fulfill({ status: 204 });
+    });
+
+    await page.goto('/profile/edit');
+
+    await page.getByLabel('Текущий пароль').fill('old-password');
+    await page.getByLabel('Новый пароль').fill('new-password-1');
+    await page.getByLabel('Подтверждение пароля').fill('new-password-2');
+    await page.getByRole('button', { name: 'Изменить пароль' }).click();
+
+    await expect(page.getByText('Пароли не совпадают')).toBeVisible();
+    await expect(page).toHaveURL('/profile/edit');
+    expect(passwordRequestCount).toBe(0);
+  });
+});
