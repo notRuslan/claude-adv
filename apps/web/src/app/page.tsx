@@ -143,7 +143,6 @@ export default function HomePage() {
     <div className={styles.page}>
       <div className={styles.container}>
         <header className={styles.header}>
-          <span className={styles.userEmail}>{currentUser.email}</span>
           <Button onPress={onLogout} variant="secondary">
             Выйти
           </Button>

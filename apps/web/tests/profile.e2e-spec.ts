@@ -64,10 +64,11 @@ test.describe('profile page', () => {
 
     await page.goto('/profile');
 
+    const heading = page.getByRole('heading', { name: 'Jane Doe' });
+    await expect(heading).toBeVisible();
     await expect(
-      page.getByRole('heading', { name: 'Jane Doe' }),
+      heading.locator('..').getByText('jane@example.com'),
     ).toBeVisible();
-    await expect(page.getByText('jane@example.com')).toBeVisible();
     await expect(
       page.getByRole('img', { name: 'Jane Doe' }),
     ).toHaveAttribute('src', `${API_URL}/uploads/avatars/jane.png`);
@@ -85,11 +86,12 @@ test.describe('profile page', () => {
 
     await page.goto('/profile');
 
-    await expect(
-      page.getByRole('heading', { name: 'Bob Smith' }),
-    ).toBeVisible();
-    await expect(page.getByText('bob@example.com')).toBeVisible();
-    await expect(page.getByRole('banner').getByRole('img')).toHaveCount(0);
-    await expect(page.getByText('B', { exact: true })).toBeVisible();
+    const heading = page.getByRole('heading', { name: 'Bob Smith' });
+    await expect(heading).toBeVisible();
+    const identity = heading.locator('..');
+    const profileHeader = identity.locator('..');
+    await expect(identity.getByText('bob@example.com')).toBeVisible();
+    await expect(profileHeader.getByRole('img')).toHaveCount(0);
+    await expect(profileHeader.getByText('B', { exact: true })).toBeVisible();
   });
 });
