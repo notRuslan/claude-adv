@@ -91,6 +91,51 @@ test.describe('profile edit page', () => {
     await expect(page).toHaveURL('/profile');
   });
 
+  test('shows the updated name on /profile after saving', async ({
+    page,
+  }) => {
+    await signIn(page, 'user-1', 'jane@example.com');
+    let currentName = 'Jane Doe';
+    await page.route(`${API_URL}/users/me`, async (route) => {
+      if (route.request().method() === 'GET') {
+        await route.fulfill({
+          status: 200,
+          json: {
+            name: currentName,
+            email: 'jane@example.com',
+            avatarUrl: null,
+          },
+        });
+        return;
+      }
+      if (route.request().method() === 'PATCH') {
+        const body = route.request().postDataJSON() as { name: string };
+        currentName = body.name;
+        await route.fulfill({
+          status: 200,
+          json: {
+            name: currentName,
+            email: 'jane@example.com',
+            avatarUrl: null,
+          },
+        });
+        return;
+      }
+      await route.fallback();
+    });
+
+    await page.goto('/profile/edit');
+    await expect(page.getByLabel('Имя')).toHaveValue('Jane Doe');
+
+    await page.getByLabel('Имя').fill('Jane Smith');
+    await page.getByRole('button', { name: 'Сохранить' }).click();
+
+    await expect(page).toHaveURL('/profile');
+    await expect(
+      page.getByRole('heading', { name: 'Jane Smith' }),
+    ).toBeVisible();
+  });
+
   test('shows the backend error message when saving fails', async ({
     page,
   }) => {
