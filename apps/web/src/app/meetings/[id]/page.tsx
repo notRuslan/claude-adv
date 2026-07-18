@@ -45,6 +45,12 @@ export default function MeetingDetailsPage() {
   const [uploadStatus, setUploadStatus] = useState<UploadStatus>('idle');
   const [uploadError, setUploadError] = useState<string | null>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
+  const [downloadingFileIds, setDownloadingFileIds] = useState<Set<string>>(
+    new Set(),
+  );
+  const [downloadErrors, setDownloadErrors] = useState<Record<string, string>>(
+    {},
+  );
 
   useEffect(() => {
     const token = getAccessToken();
@@ -160,6 +166,70 @@ export default function MeetingDetailsPage() {
     }
   };
 
+  const onFileClick = async (file: MeetingFile) => {
+    const token = getAccessToken();
+    if (!token) {
+      router.replace('/login');
+      return;
+    }
+
+    setDownloadingFileIds((current) => new Set(current).add(file.id));
+    setDownloadErrors((current) => {
+      if (!(file.id in current)) {
+        return current;
+      }
+      const next = { ...current };
+      delete next[file.id];
+      return next;
+    });
+
+    try {
+      const response = await fetch(
+        `${API_URL}/meetings/${meetingId}/files/${file.id}`,
+        { headers: { Authorization: `Bearer ${token}` } },
+      );
+
+      if (response.status === 401) {
+        clearAccessToken();
+        router.replace('/login');
+        return;
+      }
+
+      if (!response.ok) {
+        const body: { message?: string } = await response
+          .json()
+          .catch(() => ({}));
+        setDownloadErrors((current) => ({
+          ...current,
+          [file.id]: body.message ?? 'Не удалось скачать файл.',
+        }));
+        return;
+      }
+
+      const blob = await response.blob();
+      const objectUrl = URL.createObjectURL(blob);
+      const link = document.createElement('a');
+      link.href = objectUrl;
+      link.download = file.originalName;
+      document.body.appendChild(link);
+      link.click();
+      link.remove();
+      URL.revokeObjectURL(objectUrl);
+    } catch {
+      setDownloadErrors((current) => ({
+        ...current,
+        [file.id]:
+          'Не удалось связаться с сервером. Проверьте соединение и попробуйте снова.',
+      }));
+    } finally {
+      setDownloadingFileIds((current) => {
+        const next = new Set(current);
+        next.delete(file.id);
+        return next;
+      });
+    }
+  };
+
   if (status === 'loading') {
     return <div className={styles.loadingState} />;
   }
@@ -257,21 +327,41 @@ export default function MeetingDetailsPage() {
             <p className={styles.emptyState}>Файлы пока не загружены</p>
           ) : (
             <ul className={styles.fileList}>
-              {files.map((file) => (
-                <li key={file.id}>
-                  <Card>
-                    <Card.Content className="flex min-w-0 flex-col gap-1">
-                      <span className="min-w-0 truncate font-medium">
-                        {file.originalName}
-                      </span>
-                      <span className={styles.fileMeta}>
-                        {formatFileSize(file.size)} ·{' '}
-                        {formatMeetingDate(file.uploadedAt)}
-                      </span>
-                    </Card.Content>
-                  </Card>
-                </li>
-              ))}
+              {files.map((file) => {
+                const isDownloading = downloadingFileIds.has(file.id);
+                const downloadError = downloadErrors[file.id];
+                return (
+                  <li key={file.id}>
+                    <button
+                      type="button"
+                      className={styles.fileButton}
+                      disabled={isDownloading}
+                      onClick={() => void onFileClick(file)}
+                    >
+                      <Card>
+                        <Card.Content className="flex min-w-0 flex-col gap-1">
+                          <span className="min-w-0 truncate font-medium">
+                            {file.originalName}
+                          </span>
+                          <span className={styles.fileMeta}>
+                            {formatFileSize(file.size)} ·{' '}
+                            {formatMeetingDate(file.uploadedAt)}
+                            {isDownloading ? ' · Скачивание…' : ''}
+                          </span>
+                        </Card.Content>
+                      </Card>
+                    </button>
+                    {downloadError ? (
+                      <Alert aria-live="assertive" role="alert" status="danger">
+                        <Alert.Indicator />
+                        <Alert.Content>
+                          <Alert.Description>{downloadError}</Alert.Description>
+                        </Alert.Content>
+                      </Alert>
+                    ) : null}
+                  </li>
+                );
+              })}
             </ul>
           )}
         </section>
