@@ -53,6 +53,10 @@
   color: var(--field-placeholder);
 }
 
+.editButton {
+  align-self: flex-start;
+}
+
 .loadingState {
   display: flex;
   flex: 1;

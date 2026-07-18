@@ -3,7 +3,7 @@
 import { useEffect, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import Link from 'next/link';
-import { Alert, Avatar } from '@heroui/react';
+import { Alert, Avatar, Button } from '@heroui/react';
 
 import { clearAccessToken, getAccessToken } from '@/lib/auth';
 import { fetchCurrentUserProfile } from '@/lib/profile';
@@ -104,6 +104,14 @@ export default function ProfilePage() {
             <span className={styles.email}>{profile.email}</span>
           </div>
         </header>
+
+        <Button
+          className={styles.editButton}
+          onPress={() => router.push('/profile/edit')}
+          variant="secondary"
+        >
+          Редактировать профиль
+        </Button>
       </div>
     </div>
   );

@@ -11,3 +11,17 @@ export function fetchCurrentUserProfile(token: string): Promise<Response> {
     headers: { Authorization: `Bearer ${token}` },
   });
 }
+
+export function updateCurrentUserName(
+  token: string,
+  name: string,
+): Promise<Response> {
+  return fetch(`${API_URL}/users/me`, {
+    method: 'PATCH',
+    headers: {
+      'Content-Type': 'application/json',
+      Authorization: `Bearer ${token}`,
+    },
+    body: JSON.stringify({ name }),
+  });
+}
