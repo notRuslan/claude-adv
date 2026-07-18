@@ -2,6 +2,10 @@
 
 This file provides guidance to Claude Code (claude.ai/code) when working with code in this repository.
 
+## Project
+
+This application is called **Video Meetings**.
+
 ## Repository structure
 
 This is an npm-workspaces monorepo with two independent applications:
