@@ -14,14 +14,13 @@ import {
   UseInterceptors,
 } from '@nestjs/common';
 import { FileInterceptor } from '@nestjs/platform-express';
-import { diskStorage } from 'multer';
-import { randomUUID } from 'crypto';
-import { extname, join } from 'path';
-import { createReadStream, mkdirSync, promises as fsPromises } from 'fs';
+import { join } from 'path';
+import { createReadStream, promises as fsPromises } from 'fs';
 import type { Response } from 'express';
 import { JwtAuthGuard } from '../auth/guards/jwt-auth.guard';
 import { CurrentUser } from '../auth/decorators/current-user.decorator';
 import type { AuthenticatedUser } from '../auth/guards/jwt-auth.guard';
+import { createDiskUploadOptions } from '../common/file-upload';
 import { MeetingsService } from './meetings.service';
 import { CreateMeetingDto } from './dto/create-meeting.dto';
 import { parseMaxFileSizeBytes } from './parse-max-file-size-bytes';
@@ -72,32 +71,14 @@ export class MeetingsController {
   @Post(':id/files')
   @HttpCode(HttpStatus.CREATED)
   @UseInterceptors(
-    FileInterceptor('file', {
-      storage: diskStorage({
-        destination: (_req, _file, callback) => {
-          const uploadsDir = process.env.UPLOADS_DIR as string;
-          mkdirSync(uploadsDir, { recursive: true });
-          callback(null, uploadsDir);
-        },
-        filename: (_req, file, callback) => {
-          callback(null, `${randomUUID()}${extname(file.originalname)}`);
-        },
+    FileInterceptor(
+      'file',
+      createDiskUploadOptions({
+        destinationDir: () => process.env.UPLOADS_DIR as string,
+        allowedExtensions: ALLOWED_FILE_EXTENSIONS,
+        maxFileSizeBytes: MAX_FILE_SIZE_BYTES,
       }),
-      limits: { fileSize: MAX_FILE_SIZE_BYTES },
-      fileFilter: (_req, file, callback) => {
-        const extension = extname(file.originalname).toLowerCase();
-        if (!ALLOWED_FILE_EXTENSIONS.includes(extension)) {
-          callback(
-            new BadRequestException(
-              `Unsupported file type "${extension}". Allowed types: ${ALLOWED_FILE_EXTENSIONS.join(', ')}`,
-            ),
-            false,
-          );
-          return;
-        }
-        callback(null, true);
-      },
-    }),
+    ),
   )
   async uploadFile(
     @CurrentUser() user: AuthenticatedUser,
