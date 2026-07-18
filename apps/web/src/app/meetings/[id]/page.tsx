@@ -1,11 +1,12 @@
 'use client';
 
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { useParams, useRouter } from 'next/navigation';
 import Link from 'next/link';
-import { Alert, Card } from '@heroui/react';
+import { Alert, Button, Card } from '@heroui/react';
 
 import { clearAccessToken, getAccessToken, getCurrentUser } from '@/lib/auth';
+import type { CurrentUser } from '@/lib/auth';
 import { formatFileSize, formatMeetingDate } from '@/lib/format';
 import styles from './page.module.css';
 
@@ -29,6 +30,7 @@ type MeetingFile = {
 };
 
 type PageStatus = 'loading' | 'not-found' | 'forbidden' | 'error' | 'ready';
+type UploadStatus = 'idle' | 'uploading' | 'error';
 
 export default function MeetingDetailsPage() {
   const router = useRouter();
@@ -38,6 +40,11 @@ export default function MeetingDetailsPage() {
   const [status, setStatus] = useState<PageStatus>('loading');
   const [meeting, setMeeting] = useState<Meeting | null>(null);
   const [files, setFiles] = useState<MeetingFile[] | null>(null);
+  const [currentUser, setCurrentUser] = useState<CurrentUser | null>(null);
+  const [selectedFile, setSelectedFile] = useState<File | null>(null);
+  const [uploadStatus, setUploadStatus] = useState<UploadStatus>('idle');
+  const [uploadError, setUploadError] = useState<string | null>(null);
+  const fileInputRef = useRef<HTMLInputElement>(null);
 
   useEffect(() => {
     const token = getAccessToken();
@@ -52,8 +59,9 @@ export default function MeetingDetailsPage() {
       router.replace('/login');
       return;
     }
-
     const loadMeeting = async () => {
+      setCurrentUser(user);
+
       try {
         const [meetingResponse, filesResponse] = await Promise.all([
           fetch(`${API_URL}/meetings/${meetingId}`, {
@@ -97,6 +105,60 @@ export default function MeetingDetailsPage() {
 
     void loadMeeting();
   }, [meetingId, router]);
+
+  const onUpload = async () => {
+    if (!selectedFile) {
+      return;
+    }
+
+    const token = getAccessToken();
+    if (!token) {
+      router.replace('/login');
+      return;
+    }
+
+    setUploadStatus('uploading');
+    setUploadError(null);
+
+    try {
+      const formData = new FormData();
+      formData.append('file', selectedFile);
+
+      const response = await fetch(`${API_URL}/meetings/${meetingId}/files`, {
+        method: 'POST',
+        headers: { Authorization: `Bearer ${token}` },
+        body: formData,
+      });
+
+      if (response.status === 401) {
+        clearAccessToken();
+        router.replace('/login');
+        return;
+      }
+
+      if (!response.ok) {
+        const body: { message?: string } = await response
+          .json()
+          .catch(() => ({}));
+        setUploadStatus('error');
+        setUploadError(body.message ?? 'Не удалось загрузить файл.');
+        return;
+      }
+
+      const uploadedFile: MeetingFile = await response.json();
+      setFiles((current) => [...(current ?? []), uploadedFile]);
+      setSelectedFile(null);
+      if (fileInputRef.current) {
+        fileInputRef.current.value = '';
+      }
+      setUploadStatus('idle');
+    } catch {
+      setUploadStatus('error');
+      setUploadError(
+        'Не удалось связаться с сервером. Проверьте соединение и попробуйте снова.',
+      );
+    }
+  };
 
   if (status === 'loading') {
     return <div className={styles.loadingState} />;
@@ -150,6 +212,44 @@ export default function MeetingDetailsPage() {
             {formatMeetingDate(meeting.date)}
           </span>
         </header>
+
+        {currentUser && meeting.organizerId === currentUser.userId ? (
+          <section className={styles.section}>
+            <h2 className={styles.sectionTitle}>Загрузить файл</h2>
+            <div className={styles.uploadRow}>
+              <label
+                className={styles.uploadLabel}
+                htmlFor="meeting-file-input"
+              >
+                Файл для загрузки
+                <input
+                  ref={fileInputRef}
+                  id="meeting-file-input"
+                  className={`${styles.uploadInput} border border-field-border bg-field text-field-foreground rounded-field`}
+                  type="file"
+                  disabled={uploadStatus === 'uploading'}
+                  onChange={(event) =>
+                    setSelectedFile(event.target.files?.[0] ?? null)
+                  }
+                />
+              </label>
+              <Button
+                isDisabled={!selectedFile || uploadStatus === 'uploading'}
+                onPress={() => void onUpload()}
+              >
+                {uploadStatus === 'uploading' ? 'Загрузка…' : 'Загрузить'}
+              </Button>
+            </div>
+            {uploadStatus === 'error' && uploadError ? (
+              <Alert aria-live="assertive" role="alert" status="danger">
+                <Alert.Indicator />
+                <Alert.Content>
+                  <Alert.Description>{uploadError}</Alert.Description>
+                </Alert.Content>
+              </Alert>
+            ) : null}
+          </section>
+        ) : null}
 
         <section className={styles.section}>
           <h2 className={styles.sectionTitle}>Файлы встречи</h2>
